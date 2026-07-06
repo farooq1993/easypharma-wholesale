@@ -1,0 +1,660 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - EasyPharma Wholesale{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- ============================================= -->
+<!-- KEY METRICS -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>Key Metrics</h2>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Total Products</div>
+            <div class="stat-value">{{ total_products }}</div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-label">Total Customers</div>
+            <div class="stat-value">{{ total_customers }}</div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-label">Total Orders</div>
+            <div class="stat-value">{{ total_orders }}</div>
+        </div>
+        <div class="stat-card danger">
+            <div class="stat-label">Total Revenue</div>
+            <div class="stat-value">₹{{ total_revenue|floatformat:0 }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================= -->
+<!-- TODAY'S SNAPSHOT -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>Today's Snapshot</h2>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Today's Orders</div>
+            <div class="stat-value">{{ todays_orders_count }}</div>
+            <div class="stat-sub {% if todays_orders_change >= 0 %}trend-up{% else %}trend-down{% endif %}">
+                {% if todays_orders_change >= 0 %}▲{% else %}▼{% endif %} {{ todays_orders_change }}% vs yesterday
+            </div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-label">Today's Revenue</div>
+            <div class="stat-value">₹{{ todays_revenue|floatformat:0 }}</div>
+            <div class="stat-sub {% if todays_revenue_change >= 0 %}trend-up{% else %}trend-down{% endif %}">
+                {% if todays_revenue_change >= 0 %}▲{% else %}▼{% endif %} {{ todays_revenue_change }}% vs yesterday
+            </div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-label">Avg. Order Value</div>
+            <div class="stat-value">₹{{ avg_order_value|floatformat:0 }}</div>
+        </div>
+        <div class="stat-card danger">
+            <div class="stat-label">Out of Stock Items</div>
+            <div class="stat-value">{{ out_of_stock_count }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================= -->
+<!-- CHARTS (new) -->
+<!-- ============================================= -->
+<div class="charts-grid">
+
+    <div class="card chart-card">
+        <div class="card-header">
+            <h2>Revenue Trend (Last 7 Days)</h2>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="revenueTrendChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card chart-card">
+        <div class="card-header">
+            <h2>Order Status Breakdown</h2>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="orderStatusChart"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<div class="card chart-card">
+    <div class="card-header">
+        <h2>Company-wise Sales (This Month)</h2>
+    </div>
+    <div class="chart-wrap chart-wrap-wide">
+        <canvas id="topProductsChart"></canvas>
+    </div>
+</div>
+
+<!-- ============================================= -->
+<!-- ORDER STATUS OVERVIEW -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>Order Status Overview</h2>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Pending Orders</div>
+            <div class="stat-value" style="color: #ffc107;">{{ orders_by_status.Pending }}</div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-label">Completed Orders</div>
+            <div class="stat-value" style="color: #28a745;">{{ orders_by_status.Completed }}</div>
+        </div>
+        <div class="stat-card danger">
+            <div class="stat-label">Cancelled Orders</div>
+            <div class="stat-value" style="color: #dc3545;">{{ orders_by_status.Cancelled }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================= -->
+<!-- AREA-WISE ORDERS (core feature) -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>📍 Area-wise Orders</h2>
+    </div>
+
+    {% if area_wise_orders %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Area</th>
+                    <th>Total Orders</th>
+                    <th>Pending</th>
+                    <th>Delivered</th>
+                    <th>Cancelled</th>
+                    <th>Delivery Progress</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for area in area_wise_orders %}
+                    <tr>
+                        <td><strong>{{ area.area_name }}</strong></td>
+                        <td>{{ area.total_orders }}</td>
+                        <td>
+                            <span style="padding: 5px 10px; background: #fff3cd; color: #856404; border-radius: 4px; font-weight: bold;">
+                                {{ area.pending }}
+                            </span>
+                        </td>
+                        <td>
+                            <span style="padding: 5px 10px; background: #d4edda; color: #155724; border-radius: 4px; font-weight: bold;">
+                                {{ area.delivered }}
+                            </span>
+                        </td>
+                        <td>
+                            <span style="padding: 5px 10px; background: #f8d7da; color: #721c24; border-radius: 4px; font-weight: bold;">
+                                {{ area.cancelled }}
+                            </span>
+                        </td>
+                        <td style="min-width: 160px;">
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" style="width: {{ area.delivered_percent }}%;"></div>
+                            </div>
+                            <span style="font-size: 12px; color: #666;">{{ area.delivered_percent|floatformat:0 }}% delivered</span>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">No area-wise order data available</p>
+    {% endif %}
+</div>
+
+<div class="card chart-card">
+    <div class="card-header">
+        <h2>Area-wise Order Status</h2>
+    </div>
+    <div class="chart-wrap chart-wrap-wide">
+        <canvas id="areaOrdersChart"></canvas>
+    </div>
+</div>
+
+<!-- ============================================= -->
+<!-- EXPIRY ALERTS -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>⚠️ Expiry Alerts</h2>
+        <a href="{% url 'product_list' %}?filter=expiring" class="btn btn-primary">View All</a>
+    </div>
+
+    {% if expiring_soon %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Product Name</th>
+                    <th>Batch No.</th>
+                    
+                    <th>Stock Qty</th>
+                    <th>Expiry Date</th>
+                    <th>Days Left</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in expiring_soon %}
+                    <tr>
+                        <td>{{ item.product.name }}</td>
+                        <td>{{ item.batch_number }}</td>
+                       
+                        <td>{{ item.stock_quantity }}</td>
+                        <td>{{ item.expiry_date|date:"d M, Y" }}</td>
+                        <td>
+                            <span style="padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold;
+                                {% if item.days_left <= 30 %}background: #f8d7da; color: #721c24;
+                                {% elif item.days_left <= 60 %}background: #fff3cd; color: #856404;
+                                {% else %}background: #d1ecf1; color: #0c5460;
+                                {% endif %}">
+                                {{ item.days_left }} days
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">No products nearing expiry 🎉</p>
+    {% endif %}
+</div>
+
+<!-- ============================================= -->
+<!-- OUTSTANDING PAYMENTS / CUSTOMER DUES -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>💰 Outstanding Payments</h2>
+        <a href="{% url 'customer_list' %}?filter=dues" class="btn btn-primary">View All</a>
+    </div>
+
+    <div class="stats-grid" style="margin-bottom: 15px;">
+        <div class="stat-card danger">
+            <div class="stat-label">Total Outstanding</div>
+            <div class="stat-value">₹{{ total_outstanding|floatformat:0 }}</div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-label">Overdue (30+ days)</div>
+            <div class="stat-value">₹{{ overdue_amount|floatformat:0 }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Customers with Dues</div>
+            <div class="stat-value">{{ customers_with_dues_count }}</div>
+        </div>
+    </div>
+
+    {% if top_dues %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Pharmacy Name</th>
+                    <th>Outstanding Amount</th>
+                    <th>Last Payment Date</th>
+                    <th>Days Overdue</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for due in top_dues %}
+                    <tr>
+                        <td>{{ due.customer.pharmacy_name }}</td>
+                        <td>₹{{ due.amount|floatformat:2 }}</td>
+                        <td>{{ due.last_payment_date|date:"d M, Y" }}</td>
+                        <td>
+                            <span style="padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold;
+                                {% if due.days_overdue > 30 %}background: #f8d7da; color: #721c24;
+                                {% else %}background: #fff3cd; color: #856404;
+                                {% endif %}">
+                                {{ due.days_overdue }} days
+                            </span>
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a href="#" class="btn-view">View</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">No pending dues</p>
+    {% endif %}
+</div>
+
+<!-- ============================================= -->
+<!-- COMPANY-WISE SALES (updated) -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>🔥 Company-wise Sales (This Month)</h2>
+    </div>
+
+    {% if company_sales %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Company Name</th>
+                    <th>Products Sold</th>
+                    <th>Units Sold</th>
+                    <th>Revenue Generated</th>
+                    <th>% of Total Sales</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in company_sales %}
+                    <tr>
+                        <td>{{ c.company__name }}</td>
+                        <td>{{ c.products_sold }}</td>
+                        <td>{{ c.units_sold }}</td>
+                        <td>₹{{ c.revenue|floatformat:2 }}</td>
+                        <td>{{ c.percent_of_total|floatformat:1 }}%</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">No sales data yet this month</p>
+    {% endif %}
+</div>
+
+<!-- ============================================= -->
+<!-- TOP CUSTOMERS -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>🏆 Top Customers (This Month)</h2>
+    </div>
+
+    {% if top_customers %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Pharmacy Name</th>
+                    <th>Orders Placed</th>
+                    <th>Total Business</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in top_customers %}
+                    <tr>
+                        <td>{{ c.customer__pharmacy_name }}</td>
+                        <td>{{ c.order_count }}</td>
+                        <td>₹{{ c.total_business|floatformat:2 }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">No customer data yet this month</p>
+    {% endif %}
+</div>
+
+<!-- ============================================= -->
+<!-- RECENT ORDERS -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>Recent Orders</h2>
+        <a href="#" class="btn btn-primary">View All</a>
+    </div>
+
+    {% if recent_orders %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Order Date</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in recent_orders %}
+                    <tr>
+                        <td>#{{ order.id }}</td>
+                        <td>{{ order.customer.pharmacy_name }}</td>
+                        <td>{{ order.order_date|date:"d M, Y H:i" }}</td>
+                        <td>₹{{ order.total_amount|floatformat:2 }}</td>
+                        <td>
+                            <span style="padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold;
+                                {% if order.status == 'Pending' %}background: #fff3cd; color: #856404;
+                                {% elif order.status == 'Completed' %}background: #d4edda; color: #155724;
+                                {% else %}background: #f8d7da; color: #721c24;
+                                {% endif %}">
+                                {{ order.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a href="#" class="btn-view">View</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">No orders yet</p>
+    {% endif %}
+</div>
+
+<!-- ============================================= -->
+<!-- LOW STOCK PRODUCTS -->
+<!-- ============================================= -->
+<div class="card">
+    <div class="card-header">
+        <h2>Low Stock Products</h2>
+        <a href="{% url 'product_list' %}" class="btn btn-primary">View All Products</a>
+    </div>
+
+    {% if low_stock %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Product Name</th>
+                    <th>SKU</th>
+                    <th>Current Stock</th>
+                    <th>Min Level</th>
+                    <th>Category</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in low_stock %}
+                    <tr>
+                        <td>{{ product.name }}</td>
+                        <td>{{ product.sku }}</td>
+                        <td>
+                            <span style="padding: 5px 10px; background: #f8d7da; color: #721c24; border-radius: 4px; font-weight: bold;">
+                                {{ product.stock_quantity }}
+                            </span>
+                        </td>
+                        <td>{{ product.min_stock_level }}</td>
+                        <td>{{ product.category.name }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="padding: 20px; text-align: center; color: #999;">All products have sufficient stock</p>
+    {% endif %}
+</div>
+
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+
+    .stat-sub {
+        font-size: 12px;
+        margin-top: 4px;
+        font-weight: 600;
+    }
+
+    .trend-up {
+        color: #28a745;
+    }
+
+    .trend-down {
+        color: #dc3545;
+    }
+
+    .charts-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+
+    .chart-card {
+        margin-bottom: 0;
+    }
+
+    .chart-wrap {
+        padding: 15px;
+        height: 280px;
+        position: relative;
+    }
+
+    .chart-wrap-wide {
+        height: 320px;
+    }
+
+    .progress-bar-track {
+        width: 100%;
+        height: 8px;
+        background: #eee;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-bottom: 4px;
+    }
+
+    .progress-bar-fill {
+        height: 100%;
+        background: #28a745;
+        border-radius: 4px;
+    }
+
+    @media (max-width: 900px) {
+        .charts-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+{{ revenue_trend_labels|json_script:"revenue-trend-labels" }}
+{{ revenue_trend_data|json_script:"revenue-trend-data" }}
+{{ company_sales_labels|json_script:"top-products-labels" }}
+{{ company_sales_data|json_script:"top-products-data" }}
+{{ area_names|json_script:"area-names" }}
+{{ area_pending_data|json_script:"area-pending-data" }}
+{{ area_delivered_data|json_script:"area-delivered-data" }}
+{{ area_cancelled_data|json_script:"area-cancelled-data" }}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    if (typeof Chart === 'undefined') {
+        console.error('Chart.js failed to load from CDN — check Network tab / internet connection / firewall.');
+        return;
+    }
+
+    // ---------- Revenue Trend (Line) ----------
+    const revenueLabels = JSON.parse(document.getElementById('revenue-trend-labels').textContent);
+    const revenueData = JSON.parse(document.getElementById('revenue-trend-data').textContent);
+
+    new Chart(document.getElementById('revenueTrendChart'), {
+        type: 'line',
+        data: {
+            labels: revenueLabels,
+            datasets: [{
+                label: 'Revenue (₹)',
+                data: revenueData,
+                borderColor: '#6f42c1',
+                backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                fill: true,
+                tension: 0.35,
+                pointBackgroundColor: '#6f42c1',
+                pointRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { callback: (v) => '₹' + v.toLocaleString('en-IN') } }
+            }
+        }
+    });
+
+    // ---------- Order Status (Doughnut) ----------
+    new Chart(document.getElementById('orderStatusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Pending', 'Completed', 'Cancelled'],
+            datasets: [{
+                data: [
+                    {{ orders_by_status.Pending|default:0 }},
+                    {{ orders_by_status.Completed|default:0 }},
+                    {{ orders_by_status.Cancelled|default:0 }}
+                ],
+                backgroundColor: ['#ffc107', '#28a745', '#dc3545'],
+                borderWidth: 0,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+
+    // ---------- Company-wise Sales (Bar) ----------
+    const topProductsLabels = JSON.parse(document.getElementById('top-products-labels').textContent);
+    const topProductsData = JSON.parse(document.getElementById('top-products-data').textContent);
+
+    new Chart(document.getElementById('topProductsChart'), {
+        type: 'bar',
+        data: {
+            labels: topProductsLabels,
+            datasets: [{
+                label: 'Revenue (₹)',
+                data: topProductsData,
+                backgroundColor: '#6f42c1',
+                borderRadius: 6,
+                maxBarThickness: 45,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { callback: (v) => '₹' + v.toLocaleString('en-IN') } }
+            }
+        }
+    });
+
+    // ---------- Area-wise Order Status (Stacked Bar) ----------
+    const areaNames = JSON.parse(document.getElementById('area-names').textContent);
+    const areaPending = JSON.parse(document.getElementById('area-pending-data').textContent);
+    const areaDelivered = JSON.parse(document.getElementById('area-delivered-data').textContent);
+    const areaCancelled = JSON.parse(document.getElementById('area-cancelled-data').textContent);
+
+    new Chart(document.getElementById('areaOrdersChart'), {
+        type: 'bar',
+        data: {
+            labels: areaNames,
+            datasets: [
+                { label: 'Delivered', data: areaDelivered, backgroundColor: '#28a745', stack: 'orders' },
+                { label: 'Pending', data: areaPending, backgroundColor: '#ffc107', stack: 'orders' },
+                { label: 'Cancelled', data: areaCancelled, backgroundColor: '#dc3545', stack: 'orders' },
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { stacked: true },
+                y: { stacked: true, beginAtZero: true }
+            }
+        }
+    });
+
+});
+</script>
+
+{% endblock %}

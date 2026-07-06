@@ -1,0 +1,158 @@
+<!-- Sidebar -->
+<div class="sidebar text-white" style="width: 260px; min-height: 100vh; position: fixed; overflow-y: auto; z-index: 1000; background-color: #6f42c1;">
+    <div class="p-3 border-bottom border-light border-opacity-20">
+        <h4 class="text-white mb-0">
+            <i class="bi bi-building-fill"></i> Easy Pharma
+        </h4>
+        <small class="text-light opacity-75">Wholesale Management</small>
+    </div>
+    
+    <div class="p-3">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item mb-1">
+                <a href="{% url 'home' %}" class="nav-link text-white active">
+                    <i class="bi bi-speedometer2 me-2"></i> Dashboard
+                </a>
+            </li>
+
+            <!-- Masters -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#mastersCollapse" role="button">
+                    <i class="bi bi-folder-fill me-2"></i> Masters
+                </a>
+                <div class="collapse ms-3" id="mastersCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Area Master</a></li>
+                        <li class="nav-item"><a href="{% url 'company_list' %}" class="nav-link text-light">Company Master</a></li>
+                        <li class="nav-item"><a href="{% url 'drug_list' %}" class="nav-link text-light">Drug Composition</a></li>
+                        <li class="nav-item"><a href="{% url 'type_list' %}" class="nav-link text-light">Product Type / Form</a></li>
+                        <li class="nav-item"><a href="{% url 'supplier_list' %}" class="nav-link text-light">Supplier Master</a></li>
+                        <li class="nav-item"><a href="{% url 'customer_list' %}" class="nav-link text-light">Customer Master</a></li>
+                        <li class="nav-item"><a href="{% url 'product_list' %}" class="nav-link text-light">Product Master</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Godown / Rack Master</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Scheme / Discount Master</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Unit / HSN Master</a></li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Transactions -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#transCollapse" role="button">
+                    <i class="bi bi-cart-fill me-2"></i> Transactions
+                </a>
+                <div class="collapse ms-3" id="transCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Purchase</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Purchase Return</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Sales / Billing</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Sales Return</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Payment Collection</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Payment to Supplier</a></li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Inventory / Stock -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#stockCollapse" role="button">
+                    <i class="bi bi-box-seam-fill me-2"></i> Inventory
+                </a>
+                <div class="collapse ms-3" id="stockCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Stock Summary</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Batch &amp; Expiry Tracking</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Stock Adjustment</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Godown Transfer</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Damaged / Expired Stock</a></li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Accounts / Ledger -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#accountsCollapse" role="button">
+                    <i class="bi bi-wallet2 me-2"></i> Accounts
+                </a>
+                <div class="collapse ms-3" id="accountsCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Customer Ledger</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Supplier Ledger</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Outstanding / Dues</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Cash / Bank Book</a></li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Compliance -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#complianceCollapse" role="button">
+                    <i class="bi bi-shield-check me-2"></i> Compliance
+                </a>
+                <div class="collapse ms-3" id="complianceCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Drug License Renewal</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">GST Filing Reminders</a></li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Reports -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#reportsCollapse" role="button">
+                    <i class="bi bi-bar-chart-fill me-2"></i> Reports
+                </a>
+                <div class="collapse ms-3" id="reportsCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Sales Report</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Purchase Report</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Stock / Expiry Report</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">GST Report</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Profit &amp; Loss</a></li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Settings -->
+            <li class="nav-item mt-3">
+                <a class="nav-link text-white" data-bs-toggle="collapse" href="#settingsCollapse" role="button">
+                    <i class="bi bi-gear-fill me-2"></i> Settings
+                </a>
+                <div class="collapse ms-3" id="settingsCollapse">
+                    <ul class="nav flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link text-light">User Management</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Company Profile</a></li>
+                        <li class="nav-item"><a href="#" class="nav-link text-light">Backup / Restore</a></li>
+                    </ul>
+                </div>
+            </li>
+
+        </ul>
+    </div>
+</div>
+
+<style>
+    .sidebar {
+        transition: all 0.3s ease;
+    }
+    .nav-link {
+        color: #f0e6ff !important;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin: 3px 0;
+    }
+    .nav-link:hover {
+        background-color: rgba(255,255,255,0.15);
+        color: white !important;
+    }
+    .nav-link.active {
+        background-color: #5a32a3;
+        color: white !important;
+        font-weight: 500;
+    }
+    .collapse .nav-link {
+        padding-left: 40px;
+        font-size: 0.95rem;
+    }
+</style>

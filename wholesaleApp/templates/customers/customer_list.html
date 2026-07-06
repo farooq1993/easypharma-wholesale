@@ -1,0 +1,61 @@
+{% extends 'includes/base.html' %}
+
+{% block title %}Customer Master{% endblock %}
+{% block page_title %}Customer Master{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4>All Customers ({{ customers.count }})</h4>
+    <a href="{% url 'createcustomer' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Add New Customer
+    </a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th>
+                    <th>Mobile</th>
+                    <th>GST Number</th>
+                    <th>Area</th>
+                    <th>City</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for customer in customers %}
+                <tr>
+                    <td><strong>{{ customer.name }}</strong></td>
+                    <td>{{ customer.mobile }}</td>
+                    <td>{{ customer.gstin }}</td>
+                    <td>{{ customer.subarea.name }}</td>
+                    <td>{{ customer.city }}</td>
+                    <td>
+                        {% if customer.status %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'customer_edit' customer.pk %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <a href="{% url 'customer_delete' customer.pk %}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this customer?')">
+                            <i class="bi bi-trash"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="text-center py-4">No customers found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
