@@ -15,10 +15,11 @@
 .dash-muted{color:#64748b;font-size:.82rem}
 .dash-table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#64748b;background:#f8fafc;white-space:nowrap}
 .dash-table td{font-size:.86rem;vertical-align:middle}
-.dash-table.expiry-compact th,.dash-table.expiry-compact td{padding:.48rem .55rem;line-height:1.25}
+.dash-table.expiry-compact th,.dash-table.expiry-compact td{padding:.35rem .5rem;line-height:1.2}
+.dash-table.expiry-compact tbody tr{height:42px}
 .dash-table.expiry-compact th:first-child,.dash-table.expiry-compact td:first-child{padding-left:.8rem}
 .expiry-total-strip{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #e7edf5;background:#f8fafc}
-.expiry-scroll-viewport{height:336px;overflow:hidden;position:relative}
+.expiry-scroll-viewport{height:300px;overflow:hidden;position:relative}
 .expiry-scroll-track{animation:expiry-list-scroll 24s linear infinite;will-change:transform}
 .expiry-scroll-viewport:hover .expiry-scroll-track,.expiry-scroll-viewport:focus-within .expiry-scroll-track{animation-play-state:paused}
 .expiry-scroll-track table{margin-bottom:0}
@@ -68,6 +69,7 @@
  </div></div>
  {% else %}
  <div class="table-responsive"><table class="table dash-table expiry-compact table-hover mb-0"><colgroup><col style="width:27%"><col style="width:14%"><col style="width:15%"><col style="width:9%"><col style="width:18%"><col style="width:17%"></colgroup><tbody>{% for item in expiring_soon %}<tr><td class="ps-3"><div class="fw-semibold">{{ item.product_name }}</div><div class="dash-muted">{{ item.pack_size }}</div></td><td>{{ item.batch_number }}</td><td>{{ item.expiry_date|date:"d-m-Y" }}</td><td>{{ item.stock }}</td><td>₹{{ item.stock_value|floatformat:2 }}</td><td class="text-end pe-3">{% if item.is_expired %}<span class="badge bg-danger">Expired</span>{% elif item.days_left <= 30 %}<span class="badge bg-danger-subtle text-danger">{{ item.days_left }} days</span>{% elif item.days_left <= 60 %}<span class="badge bg-warning-subtle text-warning-emphasis">{{ item.days_left }} days</span>{% else %}<span class="badge bg-info-subtle text-info">{{ item.days_left }} days</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+ {% endif %}
  {% endif %}
  
  <div class="expiry-total-strip">
