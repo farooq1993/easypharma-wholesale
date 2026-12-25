@@ -780,7 +780,8 @@
             name: "{{ product.name }}",
             pack: "{{ product.pack_size }}",
             hsn: "{{ product.hsn_code|default:'' }}",
-            gst: parseFloat("{{ product.gst_rate }}")
+            gst: parseFloat("{{ product.gst_rate }}"),
+            stripsPerBox: {{ product.strips_per_box|default:1 }}
         },
         {% endfor %}
     };
@@ -972,6 +973,12 @@
             document.getElementById("prodPackBadge").textContent = `${prod.pack || '1 TAB'}`;
             document.getElementById("prodGstBadge").textContent = `${prod.gst}%`;
             document.getElementById("entryGstPct").value = prod.gst;
+            const unitSelect = document.getElementById("entryPurchaseUnit");
+            if (unitSelect) {
+                const boxOption = unitSelect.querySelector('option[value="BOX"]');
+                if (boxOption) boxOption.disabled = Number(prod.stripsPerBox || 1) <= 1;
+                if (Number(prod.stripsPerBox || 1) <= 1) unitSelect.value = "STRIP";
+            }
             document.getElementById("prodLiveBadgeBar").classList.remove("d-none");
             document.getElementById("entryBatch").focus();
             fetchHistoryForProduct(selectedProdId, prod.name);
