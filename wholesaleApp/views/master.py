@@ -352,6 +352,7 @@ def HomeView(request):
             'pack_size': b.product.pack_size,
             'batch_number': b.batch_number,
             'stock': int(b.quantity) if b.quantity == int(b.quantity) else float(b.quantity),
+            'stock_value': float(b.mrp * b.quantity),
             'expiry_date': b.expiry_date,
             'days_left': days_left,
             'is_expired': days_left <= 0,
