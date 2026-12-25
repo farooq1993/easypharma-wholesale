@@ -1,0 +1,67 @@
+{% extends "includes/base.html" %}
+{% block title %}Network Transactions{% endblock %}
+{% block page_title %}Network Transactions{% endblock %}
+{% block content %}
+<style>
+.network-hero{background:linear-gradient(120deg,#172554,#1d4ed8);color:#fff;border-radius:18px;padding:24px}
+.network-stat{border:1px solid #e5eaf2;border-radius:14px;background:#fff;padding:16px;height:100%}
+.network-stat .value{font-size:1.65rem;font-weight:750;color:#172554}
+.network-filter{background:#fff;border:1px solid #e8edf4;border-radius:14px;padding:16px}
+.network-table{background:#fff;border:1px solid #e8edf4;border-radius:14px;overflow:hidden}
+.network-table th{font-size:.76rem;letter-spacing:.04em;color:#64748b;text-transform:uppercase;background:#f8fafc;white-space:nowrap}
+.network-table td{vertical-align:middle}
+.network-pill{font-size:.74rem;padding:6px 10px;border-radius:999px;font-weight:700}
+.network-empty{padding:56px 20px;text-align:center;color:#64748b}
+</style>
+<div class="network-hero mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div>
+    <div class="small text-white-50 fw-semibold mb-1">BUSINESS GROUP OPERATIONS</div>
+    <h3 class="fw-bold mb-1">Network Transactions</h3>
+    <div class="text-white-50">Manage stock invoices between your agencies and medical stores.</div>
+  </div>
+  <div class="text-end">
+    <div class="small text-white-50">Current firm</div>
+    <div class="fw-bold">{{ current_tenant.company_name|default:"Selected firm" }}</div>
+  </div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="network-stat"><div class="small text-muted fw-semibold">OUTGOING</div><div class="value">{{ counts.outgoing }}</div><div class="small text-muted">Documents sent by this firm</div></div></div>
+  <div class="col-6 col-xl-3"><div class="network-stat"><div class="small text-muted fw-semibold">INCOMING</div><div class="value">{{ counts.incoming }}</div><div class="small text-muted">Documents received</div></div></div>
+  <div class="col-6 col-xl-3"><div class="network-stat"><div class="small text-muted fw-semibold">PENDING ACCEPTANCE</div><div class="value text-warning">{{ counts.pending }}</div><div class="small text-muted">Awaiting destination review</div></div></div>
+  <div class="col-6 col-xl-3"><div class="network-stat"><div class="small text-muted fw-semibold">ACCEPTED</div><div class="value text-success">{{ counts.accepted }}</div><div class="small text-muted">Outgoing documents accepted</div></div></div>
+</div>
+<div class="network-filter mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Document direction">
+      <a class="btn btn-sm {% if direction == 'outgoing' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?direction=outgoing">Outgoing</a>
+      <a class="btn btn-sm {% if direction == 'incoming' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?direction=incoming">Incoming</a>
+      <a class="btn btn-sm {% if direction == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?direction=all">All</a>
+    </div>
+    <span class="small text-muted">Inter-agency and agency-to-store document register</span>
+  </div>
+  <form method="get" class="row g-2 align-items-end">
+    <input type="hidden" name="direction" value="{{ direction }}">
+    <div class="col-12 col-md-6"><label class="form-label small fw-semibold">Search document / firm</label><input class="form-control" type="search" name="q" value="{{ search }}" placeholder="Document number or firm name"></div>
+    <div class="col-8 col-md-4"><label class="form-label small fw-semibold">Status</label><select class="form-select" name="status"><option value="">All statuses</option>{% for key,label in status_choices %}<option value="{{ key }}" {% if status_filter == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-4 col-md-2 d-grid"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button></div>
+  </form>
+</div>
+<div class="network-table">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center"><h6 class="fw-bold mb-0">Document Register</h6><span class="small text-muted">{{ documents|length }} record(s)</span></div>
+  {% if documents %}
+  <div class="table-responsive"><table class="table table-hover mb-0">
+    <thead><tr><th class="ps-3">Document</th><th>Date</th><th>Type</th><th>From</th><th>To</th><th>Status</th><th class="text-end pe-3">Net amount</th></tr></thead>
+    <tbody>{% for doc in documents %}<tr>
+      <td class="ps-3"><div class="fw-bold text-primary font-monospace">{{ doc.document_number }}</div><div class="small text-muted">#{{ doc.id }}</div></td>
+      <td>{{ doc.document_date|date:"d-m-Y" }}</td>
+      <td>{{ doc.get_document_type_display }}</td>
+      <td>{{ doc.tenant.company_name }}</td><td>{{ doc.destination_tenant.company_name }}</td>
+      <td>{% if doc.status == "ACCEPTED" %}<span class="network-pill bg-success-subtle text-success">Accepted</span>{% elif doc.status == "SENT" %}<span class="network-pill bg-warning-subtle text-warning-emphasis">Pending</span>{% elif doc.status == "REJECTED" %}<span class="network-pill bg-danger-subtle text-danger">Rejected</span>{% elif doc.status == "DRAFT" %}<span class="network-pill bg-secondary-subtle text-secondary">Draft</span>{% else %}<span class="network-pill bg-light text-dark">{{ doc.get_status_display }}</span>{% endif %}</td>
+      <td class="text-end pe-3 fw-semibold">₹{{ doc.net_amount|floatformat:2 }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="network-empty"><i class="bi bi-arrow-left-right fs-1 d-block mb-3"></i><h5 class="fw-bold text-dark">No network transactions found</h5><p class="mb-0">Documents sent to or received from connected firms will appear here.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
