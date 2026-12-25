@@ -344,9 +344,19 @@ def HomeView(request):
         quantity__gt=0
     ).select_related('product').order_by('expiry_date')
 
+    expired_batches = expiring_batches.filter(expiry_date__lt=today)
+    upcoming_expiry_batches = expiring_batches.filter(expiry_date__gte=today)
+    expiry_0_30 = upcoming_expiry_batches.filter(expiry_date__lte=today + timedelta(days=30))
+    expiry_31_60 = upcoming_expiry_batches.filter(expiry_date__gt=today + timedelta(days=30), expiry_date__lte=today + timedelta(days=60))
+    expiry_61_90 = upcoming_expiry_batches.filter(expiry_date__gt=today + timedelta(days=60), expiry_date__lte=expiry_limit_date)
+
+    # Keep near-expiry stock visible even when many already-expired batches exist.
+    # Show upcoming batches first, followed by expired batches.
+    visible_expiry_batches = list(upcoming_expiry_batches.order_by('expiry_date')[:15])
+    visible_expiry_batches += list(expired_batches.order_by('-expiry_date')[:max(0, 15 - len(visible_expiry_batches))])
     expiring_soon = []
-    for b in expiring_batches[:15]:
-        days_left = (b.expiry_date - today).days if b.expiry_date else 0
+    for b in visible_expiry_batches:
+        days_left = (b.expiry_date - today).days
         expiring_soon.append({
             'product_name': b.product.name,
             'pack_size': b.product.pack_size,
@@ -355,16 +365,12 @@ def HomeView(request):
             'stock_value': float(b.mrp * b.quantity),
             'expiry_date': b.expiry_date,
             'days_left': days_left,
-            'is_expired': days_left <= 0,
+            'is_expired': days_left < 0,
             'mrp': float(b.mrp),
             'sale_rate': float(b.sale_rate)
         })
     expiring_soon_count = expiring_batches.count()
-    expired_batches = expiring_batches.filter(expiry_date__lt=today)
-    expiry_0_30 = expiring_batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=30))
-    expiry_31_60 = expiring_batches.filter(expiry_date__gt=today + timedelta(days=30), expiry_date__lte=today + timedelta(days=60))
-    expiry_61_90 = expiring_batches.filter(expiry_date__gt=today + timedelta(days=60), expiry_date__lte=expiry_limit_date)
-    near_expiry_stock_value = sum((b.mrp * b.quantity for b in expiring_batches if b.expiry_date >= today), Decimal("0.00"))
+    near_expiry_stock_value = sum((b.mrp * b.quantity for b in upcoming_expiry_batches), Decimal("0.00"))
     expired_stock_value = sum((b.mrp * b.quantity for b in expired_batches), Decimal("0.00"))
 
     context = {
