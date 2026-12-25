@@ -281,6 +281,28 @@
     .product-editor-actions > span { display:none!important; }
 }
 
+
+/* Refined pharmacy master workspace */
+.product-editor { max-width:1600px; }
+.product-editor-hero { padding:0 .15rem; }
+.product-editor-body { padding:1.25rem 1.6rem; }
+.product-editor .product-section { padding:0 0 1rem; margin-bottom:1rem; }
+.product-editor .product-section:last-of-type { padding-bottom:0; }
+.product-editor .product-section-heading { margin-bottom:.75rem; }
+.product-editor .product-field .form-control,
+.product-editor .product-field .form-select { min-height:42px; }
+.product-editor .product-field input[type=number] { font-variant-numeric:tabular-nums; }
+.product-editor .product-field .form-text { min-height:1em; }
+.product-editor .product-entry-tip { align-items:center; }
+.product-editor .product-editor-actions { margin-top:1rem; }
+@media (min-width:1200px) {
+  .product-editor .product-editor-body { padding:1.35rem 1.75rem; }
+  .product-editor .product-section .row { --bs-gutter-x:1.2rem; }
+}
+@media (max-width:767.98px) {
+  .product-editor .product-editor-body { padding:.9rem; }
+}
+
 </style>
 
 <div class="product-editor">
@@ -288,7 +310,7 @@
         <div>
             <div class="product-editor-kicker">Product master</div>
             <h1 class="product-editor-title">{{ page_title }}</h1>
-            <p class="product-editor-subtitle">Maintain product identity, classification and inventory settings in one place.</p>
+            <p class="product-editor-subtitle">Manage medicine identity, pack conversion, tax classification and stock settings in one workspace.</p>
         </div>
         <span class="product-editor-status"><i class="bi bi-shield-check"></i> Catalog details</span>
     </header>
@@ -313,21 +335,26 @@
                     <i class="bi bi-lightning-charge-fill"></i>
                     <div>
                         <strong class="text-dark">Quick entry</strong>
-                        <span class="d-block d-sm-inline">Press <kbd>Enter</kbd> to move to the next field. Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> Company, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> Product Type.</span>
+                        <span class="d-block d-sm-inline">Press <kbd>Enter</kbd> to move to the next field. Use whole numbers for pack conversion and scheme quantities. Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> Company, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> Product Type.</span>
                     </div>
                 </div>
 
                 <section class="product-section">
                     <h2 class="product-section-heading"><span class="product-section-icon"><i class="bi bi-card-text"></i></span>Product identity</h2>
                     <div class="row g-3">
-                        <div class="col-md-6 product-field">
+                        <div class="col-lg-5 col-md-6 product-field">
                             <label for="productName">Brand Name / Medicine Name <span class="text-danger">*</span></label>
                             <input type="text" id="productName" name="name" class="form-control" value="{{ product.name|default:'' }}" placeholder="e.g., Crocin 650mg, Augmentin 625 Duo" required>
                         </div>
-                        <div class="col-md-6 product-field">
+                        <div class="col-lg-4 col-md-6 product-field">
                             <label for="packSize">Packaging / Pack Size <span class="text-danger">*</span></label>
                             <input type="text" id="packSize" name="pack_size" class="form-control" value="{{ product.pack_size|default:'' }}" placeholder="e.g., 10 Tab, 100ml Bottle, 1 Vial" required>
-                            <div class="form-text">Enter the sale pack configuration, such as 10 tablets per strip.</div>
+                            <div class="form-text">Display pack: 10 Tab, 100ml Bottle, 1 Vial.</div>
+                        </div>
+                        <div class="col-lg-3 col-md-6 product-field">
+                            <label for="unitsPerStrip">Units per Pack</label>
+                            <input type="number" id="unitsPerStrip" name="units_per_strip" class="form-control" value="{{ product.units_per_strip|default:1 }}" min="1" step="1" inputmode="numeric">
+                            <div class="form-text">Conversion factor; use 1 for bottles / single units.</div>
                         </div>
                     </div>
                 </section>
@@ -425,10 +452,20 @@
                 <section class="product-section">
                     <h2 class="product-section-heading"><span class="product-section-icon"><i class="bi bi-boxes"></i></span>Inventory controls</h2>
                     <div class="row g-3">
-                        <div class="col-md-4 product-field">
+                        <div class="col-lg-4 col-md-6 product-field">
                             <label for="minStock">Minimum Stock Alert Level <span class="text-danger">*</span></label>
                             <input type="number" id="minStock" name="min_stock" class="form-control" value="{{ product.min_stock|default:10 }}" min="0" required>
-                            <div class="form-text">Get a low-stock warning when inventory drops below this level.</div>
+                            <div class="form-text">Show a low-stock alert below this quantity.</div>
+                        </div>
+                        <div class="col-lg-4 col-md-6 product-field">
+                            <label for="schemeQty">Scheme: Billed Quantity</label>
+                            <input type="number" id="schemeQty" name="scheme_qty" class="form-control" value="{{ product.scheme_qty|default:0 }}" min="0" step="1" inputmode="numeric">
+                            <div class="form-text">Example: Buy 10 packs.</div>
+                        </div>
+                        <div class="col-lg-4 col-md-6 product-field">
+                            <label for="schemeFree">Scheme: Free Quantity</label>
+                            <input type="number" id="schemeFree" name="scheme_free" class="form-control" value="{{ product.scheme_free|default:0 }}" min="0" step="1" inputmode="numeric">
+                            <div class="form-text">Example: Get 1 pack free.</div>
                         </div>
                     </div>
                 </section>
