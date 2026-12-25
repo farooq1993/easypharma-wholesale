@@ -293,6 +293,7 @@ def purchase_entry_create(request):
             'wholesale_rate': request.POST.getlist('wholesale_rate[]'),
             'rate_c': request.POST.getlist('rate_c[]'),
             'quantity': request.POST.getlist('quantity[]'),
+            'purchase_unit': request.POST.getlist('purchase_unit[]'),
             'free_quantity': request.POST.getlist('free_quantity[]'),
             'discount': request.POST.getlist('discount_percentage[]'),
             'total': request.POST.getlist('total_amount[]'),
@@ -342,6 +343,11 @@ def purchase_entry_create(request):
                     free_qty = int(item_lists['free_quantity'][index] or 0)
                 except (TypeError, ValueError):
                     raise ValueError(f"Item {row}: Quantity and free quantity must be whole numbers.")
+                purchase_unit = (item_lists['purchase_unit'][index] or 'STRIP').upper()
+                if purchase_unit not in ('BOX', 'STRIP'):
+                    raise ValueError(f"Item {row}: Invalid purchase unit.")
+                strips_per_unit = product.strips_per_box if purchase_unit == 'BOX' else 1
+                stock_qty = Decimal(qty + free_qty) * Decimal(str(strips_per_unit))
                 if qty < 0 or free_qty < 0:
                     raise ValueError(f"Item {row}: Quantity cannot be negative.")
                 if qty == 0 and free_qty == 0:
@@ -370,7 +376,9 @@ def purchase_entry_create(request):
                     'mrp': mrp_val, 'purchase_rate': pr_val, 'sale_rate': sr_val,
                     'wholesale_rate': wr_val, 'rate_c': rc_val, 'quantity': qty,
                     'free_quantity': free_qty, 'discount_percentage': disc_pct,
-                    'total_amount': total_val,
+                    'total_amount': total_val, 'purchase_unit': purchase_unit,
+                    'stock_quantity': stock_qty,
+                    'purchase_rate_per_strip': (pr_val / Decimal(str(strips_per_unit))).quantize(Decimal('0.0001')) if strips_per_unit else pr_val,
                 })
         except ValueError as exc:
             return purchase_validation_error(str(exc))
@@ -404,11 +412,11 @@ def purchase_entry_create(request):
                 batch_number=item['batch_number'],
                 expiry_date=item['expiry_date'],
                 mrp=item['mrp'],
-                purchase_rate=item['purchase_rate'],
+                purchase_rate=item['purchase_rate_per_strip'],
                 sale_rate=item['sale_rate'],
                 defaults={'quantity': 0, 'wholesale_rate': item['wholesale_rate'], 'rate_c': item['rate_c']}
             )
-            batch.quantity += item['quantity'] + item['free_quantity']
+            batch.quantity += item['stock_quantity']
             batch.wholesale_rate = item['wholesale_rate']
             batch.rate_c = item['rate_c']
             batch.save()
@@ -512,7 +520,7 @@ def purchase_entry_edit(request, pk):
                     purchase_rate=item.purchase_rate,
                     sale_rate=item.sale_rate
                 )
-                batch.quantity -= (item.quantity + item.free_quantity)
+                batch.quantity -= (item.stock_quantity if item.stock_quantity else (item.quantity + item.free_quantity))
                 batch.save()
             except ProductBatch.DoesNotExist:
                 pass
@@ -577,6 +585,9 @@ def purchase_entry_edit(request, pk):
                 wholesale_rate=wr_val,
                 rate_c=rc_val,
                 quantity=qty,
+                purchase_unit=unit,
+                stock_quantity=stock_qty,
+                purchase_rate_per_strip=(pr_val / Decimal(factor)).quantize(Decimal('0.0001')),
                 free_quantity=free_qty,
                 discount_percentage=disc_pct,
                 total_amount=total_val
@@ -588,11 +599,14 @@ def purchase_entry_edit(request, pk):
                 batch_number=batch_no,
                 expiry_date=exp_date,
                 mrp=mrp_val,
-                purchase_rate=pr_val,
+                purchase_rate=(pr_val / Decimal(str(ProductMaster.objects.get(pk=prod_id).strips_per_box if request.POST.getlist('purchase_unit[]')[i] == 'BOX' else 1))).quantize(Decimal('0.0001')),
                 sale_rate=sr_val,
                 defaults={'quantity': 0, 'wholesale_rate': wr_val, 'rate_c': rc_val}
             )
-            batch.quantity += (qty + free_qty)
+            unit = request.POST.getlist('purchase_unit[]')[i] if i < len(request.POST.getlist('purchase_unit[]')) else 'STRIP'
+            factor = ProductMaster.objects.get(pk=prod_id).strips_per_box if unit == 'BOX' else 1
+            stock_qty = Decimal(qty + free_qty) * Decimal(factor)
+            batch.quantity += stock_qty
             batch.wholesale_rate = wr_val
             batch.rate_c = rc_val
             batch.save()
@@ -652,7 +666,7 @@ def purchase_entry_delete(request, pk):
                 purchase_rate=item.purchase_rate,
                 sale_rate=item.sale_rate
             )
-            batch.quantity -= (item.quantity + item.free_quantity)
+            batch.quantity -= (item.stock_quantity if item.stock_quantity else (item.quantity + item.free_quantity))
             batch.save()
         except ProductBatch.DoesNotExist:
             pass
