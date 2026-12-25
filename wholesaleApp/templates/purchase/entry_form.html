@@ -1253,32 +1253,97 @@
             return;
         }
 
-        const qty = parseInt(document.getElementById("entryQty").value) || 0;
-        const freeQty = parseInt(document.getElementById("entryFree").value) || 0;
-        if (qty <= 0 && freeQty <= 0) {
-            showToast("Total Quantity (Billed Qty or Free Qty) must be greater than 0.", "warning");
-            document.getElementById("entryQty").focus();
+        const expiryMonth = parseInt(expiryMask.slice(0, 2), 10);
+        const expiryYear = 2000 + parseInt(expiryMask.slice(-2), 10);
+        const expiryEnd = new Date(expiryYear, expiryMonth, 0);
+        const today = new Date();
+        const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        if (expiryEnd < new Date(today.getFullYear(), today.getMonth(), 1)) {
+            showToast("Expired medicine cannot be added to purchase stock.", "danger");
+            document.getElementById("entryExpiry").focus();
             return;
         }
 
-        const prate = parseFloat(document.getElementById("entryPrate").value) || 0;
-        if (prate < 0) {
-            showToast("Purchase Rate cannot be negative.", "warning");
-            document.getElementById("entryPrate").focus();
+        const existingBatch = Array.from(document.querySelectorAll("#invoiceTable tbody tr")).some(row => {
+            const existingProduct = row.querySelector("input[name='product[]']")?.value;
+            const existingBatchNo = row.querySelector("input[name='batch_number[]']")?.value || "";
+            const existingExpiry = row.querySelector("input[name='expiry_date[]']")?.value || "";
+            return String(existingProduct) === String(prodId) &&
+                existingBatchNo.trim().toLowerCase() === batch.toLowerCase() &&
+                existingExpiry === expiryReal;
+        });
+        if (existingBatch) {
+            showToast("This medicine with the same batch number and expiry is already added. Edit the existing row instead.", "warning");
+            document.getElementById("entryBatch").focus();
             return;
         }
 
-        const discPct = parseFloat(document.getElementById("entryDiscPct").value) || 0;
+        const qtyInput = document.getElementById("entryQty");
+        const freeInput = document.getElementById("entryFree");
+        const qtyRaw = qtyInput.value.trim();
+        const freeRaw = freeInput.value.trim();
+        const qty = qtyRaw === "" ? 0 : Number(qtyRaw);
+        const freeQty = freeRaw === "" ? 0 : Number(freeRaw);
+        if (!Number.isInteger(qty) || qty < 0) {
+            showToast("Billed Quantity must be a whole number and cannot be negative.", "warning");
+            qtyInput.focus();
+            return;
+        }
+        if (!Number.isInteger(freeQty) || freeQty < 0) {
+            showToast("Free Quantity must be a whole number and cannot be negative.", "warning");
+            freeInput.focus();
+            return;
+        }
+        if (qty === 0 && freeQty === 0) {
+            showToast("Enter billed quantity or free quantity greater than zero.", "warning");
+            qtyInput.focus();
+            return;
+        }
+
+        const prateInput = document.getElementById("entryPrate");
+        const prateRaw = prateInput.value.trim();
+        const prate = prateRaw === "" ? 0 : Number(prateRaw);
+        if (!Number.isFinite(prate) || prate < 0 || (qty > 0 && prate <= 0)) {
+            showToast(qty > 0 ? "Purchase Rate must be greater than zero for billed quantity." : "Purchase Rate cannot be negative.", "warning");
+            prateInput.focus();
+            return;
+        }
+
+        const discInput = document.getElementById("entryDiscPct");
+        const discRaw = discInput.value.trim();
+        const discPct = discRaw === "" ? 0 : Number(discRaw);
+        if (!Number.isFinite(discPct) || discPct < 0 || discPct > 100) {
+            showToast("Discount must be between 0 and 100%.", "warning");
+            discInput.focus();
+            return;
+        }
+
         const gstPct = parseFloat(document.getElementById("entryGstPct").value) || 0;
         const mrp = parseFloat(document.getElementById("entryMrp").value) || 0;
         
-        const srateVal = parseFloat(document.getElementById("entrySrate").value);
+        const mrpInput = document.getElementById("entryMrp");
+        const srateInput = document.getElementById("entrySrate");
+        const wrateInput = document.getElementById("entryWrate");
+        const rateCInput = document.getElementById("entryRateC");
+        const numericFields = [
+            { input: mrpInput, label: "MRP" },
+            { input: srateInput, label: "Sale Rate" },
+            { input: wrateInput, label: "Wholesale Rate" },
+            { input: rateCInput, label: "Rate C" }
+        ];
+        for (const field of numericFields) {
+            if (field.input.value.trim() !== "" && (!Number.isFinite(Number(field.input.value)) || Number(field.input.value) < 0)) {
+                showToast(field.label + " must be a valid non-negative amount.", "warning");
+                field.input.focus();
+                return;
+            }
+        }
+
+        const srateVal = parseFloat(srateInput.value);
         const srate = (!isNaN(srateVal) && srateVal > 0) ? srateVal : (mrp > 0 ? mrp : prate * 1.15);
-
-        const wrateVal = parseFloat(document.getElementById("entryWrate").value);
+        const wrateVal = parseFloat(wrateInput.value);
         const wrate = (!isNaN(wrateVal) && wrateVal > 0) ? wrateVal : (prate * 1.05);
-
-        const rateCVal = parseFloat(document.getElementById("entryRateC").value);
+        const rateCVal = parseFloat(rateCInput.value);
         const rateC = (!isNaN(rateCVal) && rateCVal > 0) ? rateCVal : 0.00;
 
         // Calc line totals (GST reduced by discount)
