@@ -9,7 +9,8 @@ from wholesaleApp.urls.scheme import urlpatterns as schemeurl
 from wholesaleApp.urls.financial_year import urlpatterns as fyurl
 from wholesaleApp.urls.tally import urlpatterns as tallyurl
 from wholesaleApp.urls.expense import urlpatterns as expenseurl
+from wholesaleApp.urls.network import urlpatterns as networkurl
 
 
-urlpatterns = masterurl + customerurl + supplierurl + producturl + purchaseurl + salesurl + reportsurl + schemeurl + fyurl + tallyurl + expenseurl
+urlpatterns = masterurl + customerurl + supplierurl + producturl + purchaseurl + salesurl + reportsurl + schemeurl + fyurl + tallyurl + expenseurl + networkurl
 
