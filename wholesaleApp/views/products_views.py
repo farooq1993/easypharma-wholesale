@@ -457,6 +457,7 @@ def product_create(request):
         scheme_qty = request.POST.get('scheme_qty', 0)
         scheme_free = request.POST.get('scheme_free', 0)
         units_per_strip = request.POST.get('units_per_strip', 1)
+        strips_per_box = request.POST.get('strips_per_box', 1)
         
         # Calculate gst_rate from selected slab if available
         if tax_slab_id and tax_slab_id.isdigit():
@@ -473,6 +474,7 @@ def product_create(request):
             schedule_id=schedule_id if (schedule_id and schedule_id.isdigit()) else None,
             pack_size=pack_size,
             units_per_strip=units_per_strip or 1,
+            strips_per_box=strips_per_box or 1,
             hsn_code=hsn_code,
             gst_rate=gst_rate,
             min_stock=min_stock,
@@ -491,7 +493,9 @@ def product_create(request):
                 'id': product.id,
                 'name': product.name,
                 'pack_size': product.pack_size,
-                'gst_rate': float(product.gst_rate)
+                'gst_rate': float(product.gst_rate),
+                'units_per_strip': product.units_per_strip,
+                'strips_per_box': product.strips_per_box
             })
             
         messages.success(request, 'Product created successfully!')
@@ -555,6 +559,8 @@ def product_edit(request, pk):
             product.pack_size = pack_size
         if 'units_per_strip' in request.POST and request.POST.get('units_per_strip'):
             product.units_per_strip = request.POST.get('units_per_strip')
+        if 'strips_per_box' in request.POST and request.POST.get('strips_per_box'):
+            product.strips_per_box = request.POST.get('strips_per_box')
         if 'scheme_qty' in request.POST:
             product.scheme_qty = request.POST.get('scheme_qty') or 0
         if 'scheme_free' in request.POST:
@@ -579,7 +585,9 @@ def product_edit(request, pk):
                 'gst_rate': float(product.gst_rate),
                 'company_id': product.company_id,
                 'product_type_id': product.product_type_id,
-                'hsn_code': product.hsn_code
+                'hsn_code': product.hsn_code,
+                'units_per_strip': product.units_per_strip,
+                'strips_per_box': product.strips_per_box
             })
 
         messages.success(request, 'Product updated successfully!')
@@ -595,7 +603,9 @@ def product_edit(request, pk):
             'company_id': product.company_id,
             'product_type_id': product.product_type_id,
             'hsn_code': product.hsn_code,
-            'min_stock': product.min_stock
+            'min_stock': product.min_stock,
+            'units_per_strip': product.units_per_strip,
+            'strips_per_box': product.strips_per_box
         })
         
     context = {
