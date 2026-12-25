@@ -335,9 +335,13 @@ def type_delete(request, pk):
 # ==================== PRODUCT MASTER (ITEM MASTER) VIEWS ====================
 @login_required
 def product_list(request):
-    from wholesaleApp.views.security_helpers import has_feature_access
-    from wholesaleApp.utils.list_helpers import paginate_queryset, invalidate_list_cache
+    from math import ceil
+    from django.core.cache import cache
+    from django.core.paginator import Paginator, Page
     from django.db.models import Q
+    from wholesaleApp.views.security_helpers import has_feature_access
+    from wholesaleApp.utils.list_helpers import make_cache_key
+    from wholesaleApp.models.tenant import get_current_tenant
 
     if not has_feature_access(request.user, 'product_view'):
         messages.error(request, "Access Denied: You do not have permission to view Products.")
@@ -347,7 +351,9 @@ def product_list(request):
     company_id = request.GET.get('company', '').strip()
     type_id = request.GET.get('type', '').strip()
 
-    products = ProductMaster.objects.filter(is_deleted=False).select_related('company', 'drug_composition', 'product_type')
+    products = ProductMaster.objects.filter(is_deleted=False).select_related(
+        'company', 'drug_composition', 'product_type'
+    )
 
     if q:
         products = products.filter(
@@ -355,25 +361,67 @@ def product_list(request):
             Q(hsn_code__icontains=q) |
             Q(pack_size__icontains=q)
         )
-
     if company_id and company_id.isdigit():
         products = products.filter(company_id=int(company_id))
-
     if type_id and type_id.isdigit():
         products = products.filter(product_type_id=int(type_id))
 
-    products = products.order_by('name')
-    page_data = paginate_queryset(request, products, default_per_page=25)
+    products = products.order_by('name', 'id')
+
+    # Keep cache tenant-isolated and include every filter/page dimension.
+    tenant = get_current_tenant()
+    tenant_id = tenant.id if tenant else None
+    try:
+        per_page = int(request.GET.get('per_page', 25))
+    except (TypeError, ValueError):
+        per_page = 25
+    if per_page not in (10, 25, 50, 100):
+        per_page = 25
+
+    filter_params = {
+        'q': q,
+        'company': company_id,
+        'type': type_id,
+        'per_page': per_page,
+    }
+    count_key = make_cache_key('products', tenant_id, {'kind': 'count', **filter_params})
+    total_count = cache.get(count_key)
+    if total_count is None:
+        total_count = products.count()
+        cache.set(count_key, total_count, timeout=120)
+
+    paginator = Paginator([], per_page)
+    paginator._count = total_count
+    paginator._num_pages = max(1, ceil(total_count / per_page))
+    page_obj = paginator.get_page(request.GET.get('page', 1))
+
+    page_params = {
+        'kind': 'page',
+        **filter_params,
+        'page': page_obj.number,
+    }
+    page_key = make_cache_key('products', tenant_id, page_params)
+    page_products = cache.get(page_key)
+    if page_products is None:
+        start = (page_obj.number - 1) * per_page
+        page_products = list(products[start:start + per_page])
+        cache.set(page_key, page_products, timeout=120)
+
+    page_obj = Page(page_products, page_obj.number, paginator)
+
+    params = request.GET.copy()
+    params.pop('page', None)
+    extra_query = params.urlencode()
 
     filter_companies = CompanyMaster.objects.filter(is_deleted=False).order_by('name')
     filter_types = ProductTypeMaster.objects.filter(is_deleted=False).order_by('name')
 
     context = {
-        'page_obj': page_data['page_obj'],
-        'paginator': page_data['paginator'],
-        'extra_query': page_data['extra_query'],
-        'per_page': page_data['per_page'],
-        'total_count': page_data['total_count'],
+        'page_obj': page_obj,
+        'paginator': paginator,
+        'extra_query': extra_query,
+        'per_page': per_page,
+        'total_count': total_count,
         'filter_companies': filter_companies,
         'filter_types': filter_types,
         'q': q,
