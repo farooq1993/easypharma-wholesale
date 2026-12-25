@@ -85,6 +85,14 @@
             </li>
             {% endif %}
 
+            <!-- Network Transactions -->
+            <li class="nav-item">
+                <a href="{% url 'network_document_list' %}" class="nav-link text-white d-flex align-items-center" title="Network Transactions">
+                    <i class="bi bi-arrow-left-right me-2 fs-5"></i>
+                    <span class="menu-text">Network Transactions</span>
+                </a>
+            </li>
+
             <!-- Masters -->
             {% if 'area_view' in user_perms or 'product_view' in user_perms or 'supplier_view' in user_perms or 'customer_view' in user_perms %}
             <li class="nav-item">
