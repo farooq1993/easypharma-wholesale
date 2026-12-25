@@ -346,7 +346,12 @@ def purchase_entry_create(request):
                 purchase_unit = (item_lists['purchase_unit'][index] or 'STRIP').upper()
                 if purchase_unit not in ('BOX', 'STRIP'):
                     raise ValueError(f"Item {row}: Invalid purchase unit.")
-                strips_per_unit = product.strips_per_box if purchase_unit == 'BOX' else 1
+                strips_per_box = int(product.strips_per_box or 1)
+                if strips_per_box < 1:
+                    raise ValueError(f"Item {row}: Product Master has an invalid strips-per-box conversion.")
+                if purchase_unit == 'BOX' and strips_per_box <= 1:
+                    raise ValueError(f"Item {row}: {product.name} is configured as a single-pack product. Select Strip.")
+                strips_per_unit = strips_per_box if purchase_unit == 'BOX' else 1
                 stock_qty = Decimal(qty + free_qty) * Decimal(str(strips_per_unit))
                 if qty < 0 or free_qty < 0:
                     raise ValueError(f"Item {row}: Quantity cannot be negative.")
