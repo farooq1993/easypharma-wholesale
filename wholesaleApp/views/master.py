@@ -16,7 +16,8 @@ from wholesaleApp.models import (
     AppGroupModule,
     AppFeature,
     UserFeaturePermission,
-    CustomerPayment
+    CustomerPayment,
+    PurchaseEntry
 )
 from django.contrib.auth.decorators import login_required
 from wholesaleApp.views.security_helpers import seed_default_permissions, get_user_permissions_context
@@ -219,12 +220,6 @@ def HomeView(request):
         })
     company_sales.sort(key=lambda x: x['revenue'], reverse=True)
     
-    if not company_sales:
-        company_sales = [
-            {'company__name': 'Cipla Ltd.', 'products_sold': 5, 'units_sold': 120, 'revenue': 12000.0, 'percent_of_total': 50.0},
-            {'company__name': 'Sun Pharma', 'products_sold': 3, 'units_sold': 80, 'revenue': 8000.0, 'percent_of_total': 33.3},
-            {'company__name': 'Mankind', 'products_sold': 2, 'units_sold': 40, 'revenue': 4000.0, 'percent_of_total': 16.7},
-        ]
         
     company_sales_labels = [c['company__name'] for c in company_sales]
     company_sales_data = [c['revenue'] for c in company_sales]
@@ -285,9 +280,9 @@ def HomeView(request):
     if denominator != 0:
         slope = (n * sum_xy - sum_x * sum_y) / denominator
         intercept = (sum_y - slope * sum_x) / n
-        sales_forecast = max(0.0, slope * n + intercept)
+        sales_forecast = max(0.0, slope * n + intercept) if sum(1 for value in monthly_sales if value > 0) >= 3 else None
     else:
-        sales_forecast = monthly_sales[-1] * 1.05 if monthly_sales[-1] > 0 else 5000.00
+        sales_forecast = None
 
     outstanding_dues = total_outstanding
     last_30_days_start = today - timedelta(days=30)
@@ -296,12 +291,10 @@ def HomeView(request):
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     recent_collections = float(recent_collections_val)
     
-    total_pool = outstanding_dues + recent_collections
-    collection_rate = (recent_collections / total_pool) if total_pool > 0 else 0.25
-    dues_collection_forecast = outstanding_dues * collection_rate
-    dues_collection_forecast = min(outstanding_dues, max(0.0, dues_collection_forecast))
-    if dues_collection_forecast == 0 and outstanding_dues > 0:
-        dues_collection_forecast = outstanding_dues * 0.15
+    # Do not invent a collection prediction when payment history is insufficient.
+    dues_collection_forecast = None
+    if outstanding_dues > 0 and recent_collections > 0:
+        dues_collection_forecast = min(outstanding_dues, recent_collections / 3.0)
 
     from wholesaleApp.models import SalesInvoiceItem
     recent_sales_items = list(SalesInvoiceItem.objects.filter(
@@ -329,10 +322,21 @@ def HomeView(request):
         p_id = item['product_id']
         qty_sold = float(item['qty_sold'])
         current_stock, p_rate = stock_map.get(p_id, (0.0, 50.00))
-        deficit = max(0.0, qty_sold - current_stock)
+        # Suggested replenishment aims for ~45 days of cover from the last 30-day sales rate.
+        target_stock = qty_sold * 1.5
+        deficit = max(0.0, target_stock - current_stock)
         if deficit > 0:
             purchase_req_forecast += (deficit * p_rate)
             
+    # Actual purchase activity for the current month.
+    month_start = today.replace(day=1)
+    purchase_month_total = float(PurchaseEntry.objects.filter(
+        invoice_date__gte=month_start, invoice_date__lte=today
+    ).aggregate(total=Sum("net_amount"))["total"] or 0)
+    purchase_month_count = PurchaseEntry.objects.filter(
+        invoice_date__gte=month_start, invoice_date__lte=today
+    ).count()
+
     # ---------------- EXPIRY ALERTS (EXPIRED + NEAR EXPIRY < 90 DAYS) ----------------
     expiry_limit_date = today + timedelta(days=90)
     expiring_batches = ProductBatch.objects.filter(
@@ -355,11 +359,25 @@ def HomeView(request):
             'sale_rate': float(b.sale_rate)
         })
     expiring_soon_count = expiring_batches.count()
+    expired_batches = expiring_batches.filter(expiry_date__lt=today)
+    expiry_0_30 = expiring_batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=30))
+    expiry_31_60 = expiring_batches.filter(expiry_date__gt=today + timedelta(days=30), expiry_date__lte=today + timedelta(days=60))
+    expiry_61_90 = expiring_batches.filter(expiry_date__gt=today + timedelta(days=60), expiry_date__lte=expiry_limit_date)
+    near_expiry_stock_value = sum((b.mrp * b.quantity for b in expiring_batches if b.expiry_date >= today), Decimal("0.00"))
+    expired_stock_value = sum((b.mrp * b.quantity for b in expired_batches), Decimal("0.00"))
 
     context = {
         'sales_forecast': sales_forecast,
         'dues_collection_forecast': dues_collection_forecast,
-        'purchase_req_forecast': purchase_req_forecast,
+        'purchase_req_forecast': purchase_req_forecast if recent_sales_items else None,
+        'purchase_month_total': purchase_month_total,
+        'purchase_month_count': purchase_month_count,
+        'near_expiry_stock_value': float(near_expiry_stock_value),
+        'expired_stock_value': float(expired_stock_value),
+        'expiry_0_30_count': expiry_0_30.count(),
+        'expiry_31_60_count': expiry_31_60.count(),
+        'expiry_61_90_count': expiry_61_90.count(),
+        'sales_forecast_months': sum(1 for value in monthly_sales if value > 0),
         'total_products': total_products,
         'total_customers': total_customers,
         'total_orders': total_orders,
@@ -376,7 +394,7 @@ def HomeView(request):
         'expiring_soon_count': expiring_soon_count,
         'low_stock_alerts': low_stock_alerts,
         'total_outstanding': total_outstanding,
-        'overdue_amount': total_outstanding * 0.4,
+        'overdue_amount': None,
         'customers_with_dues_count': customers_with_dues_count,
         'top_dues': top_dues,
         'company_sales': company_sales,
