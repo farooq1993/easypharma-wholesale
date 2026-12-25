@@ -408,6 +408,7 @@ def product_create(request):
         min_stock = request.POST.get('min_stock', 10)
         scheme_qty = request.POST.get('scheme_qty', 0)
         scheme_free = request.POST.get('scheme_free', 0)
+        units_per_strip = request.POST.get('units_per_strip', 1)
         
         # Calculate gst_rate from selected slab if available
         if tax_slab_id and tax_slab_id.isdigit():
@@ -423,6 +424,7 @@ def product_create(request):
             tax_slab_id=tax_slab_id if (tax_slab_id and tax_slab_id.isdigit()) else None,
             schedule_id=schedule_id if (schedule_id and schedule_id.isdigit()) else None,
             pack_size=pack_size,
+            units_per_strip=units_per_strip or 1,
             hsn_code=hsn_code,
             gst_rate=gst_rate,
             min_stock=min_stock,
@@ -503,6 +505,12 @@ def product_edit(request, pk):
         pack_size = request.POST.get('pack_size')
         if pack_size:
             product.pack_size = pack_size
+        if 'units_per_strip' in request.POST and request.POST.get('units_per_strip'):
+            product.units_per_strip = request.POST.get('units_per_strip')
+        if 'scheme_qty' in request.POST:
+            product.scheme_qty = request.POST.get('scheme_qty') or 0
+        if 'scheme_free' in request.POST:
+            product.scheme_free = request.POST.get('scheme_free') or 0
         if 'hsn_code' in request.POST:
             product.hsn_code = request.POST.get('hsn_code', '')
         if 'gst_rate' in request.POST and not product.tax_slab:
