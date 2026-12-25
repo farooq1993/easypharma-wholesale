@@ -293,7 +293,7 @@ def purchase_entry_create(request):
             'wholesale_rate': request.POST.getlist('wholesale_rate[]'),
             'rate_c': request.POST.getlist('rate_c[]'),
             'quantity': request.POST.getlist('quantity[]'),
-            'purchase_unit': request.POST.getlist('purchase_unit[]'),
+            'purchase_unit': request.POST.getlist('purchase_unit[]') or ['STRIP'] * len(request.POST.getlist('product[]')),
             'free_quantity': request.POST.getlist('free_quantity[]'),
             'discount': request.POST.getlist('discount_percentage[]'),
             'total': request.POST.getlist('total_amount[]'),
@@ -301,7 +301,7 @@ def purchase_entry_create(request):
         item_count = len(item_lists['product'])
         if item_count == 0:
             return purchase_validation_error("Please add at least one purchase item.")
-        if any(len(values) != item_count for values in item_lists.values()):
+        if any(len(values) != item_count for key, values in item_lists.items() if key != 'purchase_unit'):
             return purchase_validation_error("Purchase item data is incomplete. Please review the items and try again.")
 
         validated_items = []
@@ -517,7 +517,7 @@ def purchase_entry_edit(request, pk):
                     batch_number=item.batch_number,
                     expiry_date=item.expiry_date,
                     mrp=item.mrp,
-                    purchase_rate=item.purchase_rate,
+                    purchase_rate=(item.purchase_rate_per_strip if item.purchase_rate_per_strip else item.purchase_rate),
                     sale_rate=item.sale_rate
                 )
                 batch.quantity -= (item.stock_quantity if item.stock_quantity else (item.quantity + item.free_quantity))
@@ -558,6 +558,11 @@ def purchase_entry_edit(request, pk):
         free_quantities = request.POST.getlist('free_quantity[]')
         discounts = request.POST.getlist('discount_percentage[]')
         totals = request.POST.getlist('total_amount[]')
+        purchase_units = request.POST.getlist('purchase_unit[]')
+
+        if not product_ids or any(len(values) != len(product_ids) for values in [batches, expiries, mrps, p_rates, s_rates, wholesale_rates, rate_cs, quantities, free_quantities, discounts, totals]):
+            messages.error(request, "Purchase item data is incomplete. Please review the items and try again.")
+            return redirect('purchase_entry_edit', pk=entry.pk)
         
         for i in range(len(product_ids)):
             prod_id = product_ids[i]
@@ -572,6 +577,14 @@ def purchase_entry_edit(request, pk):
             free_qty = int(free_quantities[i]) if free_quantities[i] else 0
             disc_pct = Decimal(discounts[i]) if discounts[i] else Decimal('0.00')
             total_val = Decimal(totals[i])
+            unit = (purchase_units[i] if i < len(purchase_units) else 'STRIP').upper()
+            if unit not in ('BOX', 'STRIP'):
+                messages.error(request, f"Item {i + 1}: Invalid purchase unit.")
+                return redirect('purchase_entry_edit', pk=entry.pk)
+            product_obj = ProductMaster.objects.get(pk=prod_id, status=True, is_deleted=False)
+            factor = int(product_obj.strips_per_box or 1) if unit == 'BOX' else 1
+            stock_qty = Decimal(qty + free_qty) * Decimal(factor)
+            normalized_rate = (pr_val / Decimal(factor)).quantize(Decimal('0.0001'))
             
             # Create Purchase Entry Item
             PurchaseEntryItem.objects.create(
@@ -587,7 +600,7 @@ def purchase_entry_edit(request, pk):
                 quantity=qty,
                 purchase_unit=unit,
                 stock_quantity=stock_qty,
-                purchase_rate_per_strip=(pr_val / Decimal(factor)).quantize(Decimal('0.0001')),
+                purchase_rate_per_strip=normalized_rate,
                 free_quantity=free_qty,
                 discount_percentage=disc_pct,
                 total_amount=total_val
@@ -599,13 +612,10 @@ def purchase_entry_edit(request, pk):
                 batch_number=batch_no,
                 expiry_date=exp_date,
                 mrp=mrp_val,
-                purchase_rate=(pr_val / Decimal(str(ProductMaster.objects.get(pk=prod_id).strips_per_box if request.POST.getlist('purchase_unit[]')[i] == 'BOX' else 1))).quantize(Decimal('0.0001')),
+                purchase_rate=normalized_rate,
                 sale_rate=sr_val,
                 defaults={'quantity': 0, 'wholesale_rate': wr_val, 'rate_c': rc_val}
             )
-            unit = request.POST.getlist('purchase_unit[]')[i] if i < len(request.POST.getlist('purchase_unit[]')) else 'STRIP'
-            factor = ProductMaster.objects.get(pk=prod_id).strips_per_box if unit == 'BOX' else 1
-            stock_qty = Decimal(qty + free_qty) * Decimal(factor)
             batch.quantity += stock_qty
             batch.wholesale_rate = wr_val
             batch.rate_c = rc_val
