@@ -1579,38 +1579,58 @@
     // Duplicate Invoice Validation Logic
     let isDuplicateInvoice = false;
     let invoiceCheckTimer = null;
+    let invoiceCheckRequestId = 0;
+    let lastDuplicateToastValue = "";
 
     function checkDuplicateInvoiceNumber() {
         const invInput = document.getElementById("invoiceNumber");
         const alertBox = document.getElementById("invoiceNumberAlert");
         const submitBtn = document.getElementById("submitBtn");
         if (!invInput || !alertBox) return;
+
         const val = (invInput.value || "").trim();
+        const requestId = ++invoiceCheckRequestId;
 
         if (!val) {
             alertBox.className = "mt-1 small d-none";
             alertBox.innerHTML = "";
-            invInput.classList.remove("is-invalid", "border-danger");
+            invInput.classList.remove("is-invalid", "border-danger", "is-valid");
             isDuplicateInvoice = false;
+            lastDuplicateToastValue = "";
             if (submitBtn) submitBtn.disabled = false;
             return;
         }
 
         fetch(`/api/purchase/check-invoice-number/?invoice_number=${encodeURIComponent(val)}`)
-            .then(res => res.json())
+            .then(res => {
+                if (!res.ok) throw new Error("Invoice validation request failed");
+                return res.json();
+            })
             .then(data => {
+                // Ignore an older response if the user has already changed the invoice number.
+                if (requestId !== invoiceCheckRequestId || val !== (invInput.value || "").trim()) return;
+
                 if (data.exists) {
                     isDuplicateInvoice = true;
                     invInput.classList.add("is-invalid", "border-danger");
                     invInput.classList.remove("is-valid");
                     alertBox.className = "mt-1 small p-2 rounded-3 bg-danger-subtle text-danger border border-danger fw-semibold animate__animated animate__shakeX";
-                    alertBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>Already Saved!</strong> Invoice <strong>"${data.invoice_number}"</strong> was already recorded on ${data.invoice_date} from supplier <strong>${data.supplier_name}</strong> (Net: ₹${data.net_amount}). Duplicate invoice numbers are not allowed.`;
+                    alertBox.textContent = `Purchase invoice already saved: "${data.invoice_number}" was recorded on ${data.invoice_date} for ${data.supplier_name} (Net: ₹${data.net_amount}).`;
+
+                    // Show one toast per entered invoice number, not again on blur.
+                    if (lastDuplicateToastValue !== val) {
+                        lastDuplicateToastValue = val;
+                        showToast(`Purchase invoice "${data.invoice_number}" is already saved. Please check the invoice number.`, "danger");
+                    }
                     if (submitBtn) submitBtn.disabled = true;
                 } else {
                     isDuplicateInvoice = false;
+                    lastDuplicateToastValue = "";
                     invInput.classList.remove("is-invalid", "border-danger");
                     invInput.classList.add("is-valid");
-                    setTimeout(() => invInput.classList.remove("is-valid"), 2000);
+                    setTimeout(() => {
+                        if ((invInput.value || "").trim() === val) invInput.classList.remove("is-valid");
+                    }, 2000);
                     alertBox.className = "mt-1 small d-none";
                     alertBox.innerHTML = "";
                     if (submitBtn) submitBtn.disabled = false;
