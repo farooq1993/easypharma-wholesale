@@ -132,49 +132,81 @@ def HomeView(request):
             'quantity': int(b.quantity) if b.quantity == int(b.quantity) else float(b.quantity)
         })
 
-    # ---------------- OUTSTANDING PAYMENTS & AGING ----------------
-    total_outstanding_val = CustomerMaster.objects.filter(is_deleted=False).aggregate(total=Sum('opening_balance'))['total'] or 0.00
-    total_outstanding = float(total_outstanding_val)
-    customers_with_dues_count = CustomerMaster.objects.filter(is_deleted=False, opening_balance__gt=0).count()
-    
-    top_dues = []
-    custs_with_dues = list(CustomerMaster.objects.filter(is_deleted=False, opening_balance__gt=0).order_by('-opening_balance')[:5])
-    if custs_with_dues:
-        cust_ids = [c.id for c in custs_with_dues]
-        all_credit_invoices = SalesInvoice.objects.filter(
-            customer_id__in=cust_ids,
-            payment_type='Credit'
-        ).order_by('-invoice_date', '-id')
-        
-        invoices_by_customer = defaultdict(list)
-        for inv in all_credit_invoices:
-            invoices_by_customer[inv.customer_id].append(inv)
-            
-        for c in custs_with_dues:
-            bal = c.opening_balance
-            invoices = invoices_by_customer.get(c.id, [])
-            
-            oldest_date = None
-            accumulated = Decimal('0.00')
-            for inv in invoices:
-                accumulated += inv.net_amount
-                oldest_date = inv.invoice_date
-                if accumulated >= bal:
-                    break
-                    
-            if oldest_date:
-                days_overdue = (today - oldest_date).days
-                last_payment_date = oldest_date
-            else:
-                days_overdue = (today - c.created_at.date()).days
-                last_payment_date = c.created_at.date()
-                
-            top_dues.append({
-                'customer': {'id': c.id, 'pharmacy_name': c.name, 'city': c.city},
-                'amount': float(c.opening_balance),
-                'last_payment_date': last_payment_date,
-                'days_overdue': days_overdue
+    # ---------------- CUSTOMER OUTSTANDING & CREDIT-DAY AGING ----------------
+    # Calculate invoice-level dues from credit invoices less payments allocated to each invoice.
+    credit_invoices = SalesInvoice.objects.filter(
+        payment_type='Credit',
+        status__in=['Pending', 'Delivered'],
+        customer__isnull=False
+    ).select_related('customer', 'customer__manage_detail').order_by('invoice_date', 'id')
+
+    overdue_rows = []
+    outstanding_by_customer = defaultdict(lambda: Decimal('0.00'))
+    today_outstanding = Decimal('0.00')
+    for inv in credit_invoices:
+        paid = inv.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        due_amount = max(Decimal('0.00'), (inv.net_amount or Decimal('0.00')) - paid)
+        if due_amount <= 0:
+            continue
+        customer = inv.customer
+        outstanding_by_customer[customer.id] += due_amount
+        today_outstanding += due_amount
+        terms_days = customer.credit_days or 0
+        try:
+            if customer.manage_detail and customer.manage_detail.credit_days:
+                terms_days = customer.manage_detail.credit_days
+        except Exception:
+            pass
+        due_date = inv.invoice_date + timedelta(days=max(0, terms_days))
+        overdue_days = max(0, (today - due_date).days)
+        if overdue_days > 0:
+            overdue_rows.append({
+                'customer_name': customer.name,
+                'city': customer.city,
+                'invoice_number': inv.invoice_number,
+                'invoice_date': inv.invoice_date,
+                'due_date': due_date,
+                'credit_days': terms_days,
+                'overdue_days': overdue_days,
+                'amount': float(due_amount),
             })
+
+    overdue_rows.sort(key=lambda row: (row['overdue_days'], row['amount']), reverse=True)
+    top_dues = overdue_rows[:10]
+    total_outstanding = float(today_outstanding)
+    customers_with_dues_count = len(outstanding_by_customer)
+
+    # ---------------- AREA-WISE ORDER STATUS (LAST 30 DAYS) ----------------
+    area_start_date = today - timedelta(days=29)
+    area_invoice_qs = SalesInvoice.objects.filter(
+        invoice_date__range=[area_start_date, today]
+    ).select_related('customer__area', 'customer__subarea')
+    area_map = {}
+    for inv in area_invoice_qs:
+        customer = inv.customer
+        area_name = customer.area.city if customer and customer.area else "Unassigned Area"
+        subarea_name = customer.subarea.name if customer and customer.subarea else ""
+        key = (area_name, subarea_name)
+        if key not in area_map:
+            area_map[key] = {'total': 0, 'pending': 0, 'delivered': 0, 'cancelled': 0}
+        area_map[key]['total'] += 1
+        if inv.status == 'Pending':
+            area_map[key]['pending'] += 1
+        elif inv.status == 'Delivered':
+            area_map[key]['delivered'] += 1
+        elif inv.status == 'Cancelled':
+            area_map[key]['cancelled'] += 1
+
+    area_wise_orders = []
+    for (area, subarea), stats in sorted(area_map.items(), key=lambda pair: pair[1]['total'], reverse=True):
+        area_wise_orders.append({
+            'area_name': f"{area} - {subarea}" if subarea else area,
+            'total_orders': stats['total'],
+            'pending': stats['pending'],
+            'delivered': stats['delivered'],
+            'cancelled': stats['cancelled'],
+            'delivered_percent': (stats['delivered'] / stats['total'] * 100) if stats['total'] else 0,
+        })
 
     # ---------------- LIVE CHART DATA & TRENDS ----------------
     # 1. Weekly Sales Trend in a single ORM query
@@ -401,7 +433,7 @@ def HomeView(request):
         'expiring_soon_count': expiring_soon_count,
         'low_stock_alerts': low_stock_alerts,
         'total_outstanding': total_outstanding,
-        'overdue_amount': None,
+        'overdue_amount': sum(row['amount'] for row in overdue_rows),
         'customers_with_dues_count': customers_with_dues_count,
         'top_dues': top_dues,
         'company_sales': company_sales,
