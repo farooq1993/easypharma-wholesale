@@ -18,7 +18,7 @@ def network_document_list(request):
     if direction not in ("outgoing", "incoming", "all"):
         direction = "outgoing"
 
-    base = NetworkDocument.objects.select_related("tenant", "destination_tenant", "created_by")
+    base = NetworkDocument.unfiltered_objects.filter(\n        Q(tenant_id=tenant.id) | Q(destination_tenant_id=tenant.id)\n    ).select_related("tenant", "destination_tenant", "created_by")
     if direction == "incoming":
         documents = base.filter(destination_tenant_id=tenant.id)
     elif direction == "all":
