@@ -321,6 +321,7 @@
                             </div>
                             <div style="min-width: 75px; flex: 0.7;">
                                 <label class="form-label text-muted small fw-bold mb-1" style="font-size: 0.75rem;">QTY</label>
+                                <select id="entryPurchaseUnit" class="form-select billing-input text-center fw-bold" style="min-width:76px;"><option value="STRIP">Strip</option><option value="BOX">Box</option></select>
                                 <input type="number" id="entryQty" class="form-control billing-input text-center fw-bold" value="1" min="1" oninput="recalcEntryBar()">
                             </div>
                             <div style="min-width: 70px; flex: 0.6;">
@@ -1327,6 +1328,7 @@
         const qtyRaw = qtyInput.value.trim();
         const freeRaw = freeInput.value.trim();
         const qty = qtyRaw === "" ? 0 : Number(qtyRaw);
+        const purchaseUnit = document.getElementById('entryPurchaseUnit')?.value || 'STRIP';
         const freeQty = freeRaw === "" ? 0 : Number(freeRaw);
         if (!Number.isInteger(qty) || qty < 0) {
             showToast("Billed Quantity must be a whole number and cannot be negative.", "warning");
@@ -1433,6 +1435,7 @@
                     <input type="hidden" name="wholesale_rate[]" value="${wrate.toFixed(2)}">
                     <input type="hidden" name="rate_c[]" value="${rateC.toFixed(2)}">
                     <input type="hidden" name="quantity[]" value="${qty}">
+                    <input type="hidden" name="purchase_unit[]" value="${purchaseUnit}">
                     <input type="hidden" name="free_quantity[]" value="${freeQty}">
                     <input type="hidden" name="discount_percentage[]" value="${discPct.toFixed(2)}">
                     <input type="hidden" name="total_amount[]" value="${lineTotal.toFixed(2)}">
@@ -1456,6 +1459,7 @@
         document.getElementById("entryBatch").value = "";
         document.getElementById("entryExpiry").value = "";
         document.getElementById("entryQty").value = "1";
+        document.getElementById("entryPurchaseUnit").value = "STRIP";
         document.getElementById("entryFree").value = "0";
         document.getElementById("entryPrate").value = "";
         document.getElementById("entryDiscPct").value = "0";
@@ -1487,12 +1491,14 @@
         const srate = row.querySelector("input[name='sale_rate[]']").value;
         const rateC = row.querySelector("input[name='rate_c[]']") ? row.querySelector("input[name='rate_c[]']").value : '0.00';
         const mrp = row.querySelector("input[name='mrp[]']").value;
+        const purchaseUnit = row.querySelector("input[name='purchase_unit[]']")?.value || "STRIP";
 
         document.getElementById("entryProdId").value = prodId;
         document.getElementById("entryProdSearch").value = prodName;
         document.getElementById("entryBatch").value = batch;
         document.getElementById("entryExpiry").value = expiryMask;
         document.getElementById("entryQty").value = qty;
+        document.getElementById("entryPurchaseUnit").value = purchaseUnit;
         document.getElementById("entryFree").value = freeQty;
         document.getElementById("entryPrate").value = prate;
         document.getElementById("entryDiscPct").value = discPct;
