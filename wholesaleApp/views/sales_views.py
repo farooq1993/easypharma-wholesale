@@ -375,14 +375,19 @@ def invoice_create(request):
                 messages.error(request, "A product and batch do not match or are no longer available. Please select them again.")
                 return redirect('invoice_create')
             validated_batches.append(batch)
+            stock_units_per_strip = Decimal(str(batch.product.units_per_strip or 1)) if is_retail else Decimal('1')
+            if stock_units_per_strip <= 0:
+                messages.error(request, f"Invalid units-per-strip configuration for {batch.product.name}. Please correct Product Master.")
+                return redirect('invoice_create')
+            stock_requested = total_requested / stock_units_per_strip
             if batch.expiry_date and batch.expiry_date < parsed_date:
                 messages.error(
                     request,
                     f"Pharma Compliance Violation: Cannot sell expired product! '{batch.product.name}' (Batch: {batch.batch_number}) expired on {batch.expiry_date.strftime('%d/%m/%Y')}."
                 )
                 return redirect('invoice_create')
-            if batch.quantity < total_requested:
-                messages.error(request, f"Insufficient stock for {batch.product.name} (Batch: {batch.batch_number}). Available: {batch.quantity}, Requested: {total_requested}")
+            if batch.quantity < stock_requested:
+                messages.error(request, f"Insufficient stock for {batch.product.name} (Batch: {batch.batch_number}). Available: {batch.quantity} strip(s), Requested: {stock_requested} strip(s)")
                 return redirect('invoice_create')
 
         # Generate Invoice Number (I-[tenant_id][FY]-0001) for GST compliance
@@ -459,6 +464,8 @@ def invoice_create(request):
             
             batch = validated_batches[i]
             total_requested = qty + free_qty
+            stock_units_per_strip = Decimal(str(batch.product.units_per_strip or 1)) if is_retail else Decimal('1')
+            stock_to_deduct = total_requested / stock_units_per_strip
             
             # Create Sales Invoice Item
             SalesInvoiceItem.objects.create(
@@ -474,7 +481,7 @@ def invoice_create(request):
             )
             
             # Deduct Batch Inventory stock
-            batch.quantity -= total_requested
+            batch.quantity -= stock_to_deduct
             batch.save()
             
         # 4. Update Customer Outstanding Balance (Accounts Receivable)
