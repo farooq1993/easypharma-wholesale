@@ -239,32 +239,152 @@ def purchase_entry_create(request):
     product_types = ProductTypeMaster.objects.filter(status=True, is_deleted=False).order_by('name')
     
     if request.method == 'POST':
-        supplier_id = request.POST.get('supplier')
-        invoice_number = (request.POST.get('invoice_number') or '').strip()
-        if not invoice_number:
-            messages.error(request, "Validation Error: Invoice number is required.")
+        from datetime import date
+        from django.utils.dateparse import parse_date
+        from django.core.exceptions import ValidationError
+
+        def purchase_validation_error(message, field=None):
+            messages.error(request, message)
             return redirect('purchase_entry_create')
-            
+
+        supplier_id = (request.POST.get('supplier') or '').strip()
+        invoice_number = (request.POST.get('invoice_number') or '').strip()
+        invoice_date_raw = (request.POST.get('invoice_date') or '').strip()
+
+        if not supplier_id or not suppliers.filter(pk=supplier_id).exists():
+            return purchase_validation_error("Please select a valid active supplier.")
+        if not invoice_number:
+            return purchase_validation_error("Invoice number is required.")
+        if len(invoice_number) > 100:
+            return purchase_validation_error("Invoice number cannot exceed 100 characters.")
+
         existing_invoice = PurchaseEntry.objects.filter(invoice_number__iexact=invoice_number).first()
         if existing_invoice:
             messages.error(
                 request,
-                f"Duplicate Invoice Error: Invoice No. '{invoice_number}' already exists in the system! (Recorded on {existing_invoice.invoice_date.strftime('%d-%m-%Y')} from supplier '{existing_invoice.supplier.name}'). Duplicate invoice numbers are not allowed."
+                f"Purchase invoice already saved: '{existing_invoice.invoice_number}' was recorded on "
+                f"{existing_invoice.invoice_date.strftime('%d-%m-%Y')} for '{existing_invoice.supplier.name}'."
             )
             return redirect('purchase_entry_create')
 
-        invoice_date = request.POST.get('invoice_date')
+        invoice_date = parse_date(invoice_date_raw)
+        if not invoice_date:
+            return purchase_validation_error("Please enter a valid invoice date.")
+        if invoice_date > date.today():
+            return purchase_validation_error("Invoice date cannot be in the future.")
+
         from wholesaleApp.models.financial_year import is_date_in_closed_fy
         if is_date_in_closed_fy(invoice_date):
             messages.error(request, "Action Denied: The selected invoice date falls within a closed Financial Year.")
             return redirect('purchase_entry_list')
+
         payment_type = request.POST.get('payment_type', 'Credit')
-        gross_amount = Decimal(request.POST.get('gross_amount', 0))
-        discount_amount = Decimal(request.POST.get('discount_amount', 0))
-        gst_amount = Decimal(request.POST.get('gst_amount', 0))
-        net_amount = Decimal(request.POST.get('net_amount', 0))
-        
-        # Create the purchase entry
+        if payment_type not in ('Cash', 'Credit'):
+            return purchase_validation_error("Invalid payment type.")
+
+        # Read and validate every item before creating the voucher or changing stock.
+        item_lists = {
+            'product': request.POST.getlist('product[]'),
+            'batch': request.POST.getlist('batch_number[]'),
+            'expiry': request.POST.getlist('expiry_date[]'),
+            'mrp': request.POST.getlist('mrp[]'),
+            'purchase_rate': request.POST.getlist('purchase_rate[]'),
+            'sale_rate': request.POST.getlist('sale_rate[]'),
+            'wholesale_rate': request.POST.getlist('wholesale_rate[]'),
+            'rate_c': request.POST.getlist('rate_c[]'),
+            'quantity': request.POST.getlist('quantity[]'),
+            'free_quantity': request.POST.getlist('free_quantity[]'),
+            'discount': request.POST.getlist('discount_percentage[]'),
+            'total': request.POST.getlist('total_amount[]'),
+        }
+        item_count = len(item_lists['product'])
+        if item_count == 0:
+            return purchase_validation_error("Please add at least one purchase item.")
+        if any(len(values) != item_count for values in item_lists.values()):
+            return purchase_validation_error("Purchase item data is incomplete. Please review the items and try again.")
+
+        validated_items = []
+        seen_batches = set()
+        today = date.today()
+        current_month_start = date(today.year, today.month, 1)
+
+        def parse_money(value, label, row, default='0'):
+            try:
+                amount = Decimal(value if value not in (None, '') else default)
+            except Exception:
+                raise ValueError(f"Item {row}: {label} must be a valid number.")
+            if not amount.is_finite() or amount < 0:
+                raise ValueError(f"Item {row}: {label} cannot be negative or invalid.")
+            return amount
+
+        try:
+            for index in range(item_count):
+                row = index + 1
+                product_id = item_lists['product'][index]
+                product = ProductMaster.objects.filter(pk=product_id, status=True, is_deleted=False).first()
+                if not product:
+                    raise ValueError(f"Item {row}: Select a valid active medicine.")
+
+                batch_no = (item_lists['batch'][index] or '').strip()
+                if not batch_no:
+                    raise ValueError(f"Item {row}: Batch number is required.")
+                if len(batch_no) > 100:
+                    raise ValueError(f"Item {row}: Batch number is too long.")
+
+                expiry_date = parse_date(item_lists['expiry'][index])
+                if not expiry_date:
+                    raise ValueError(f"Item {row}: Enter a valid expiry date.")
+                if expiry_date < current_month_start:
+                    raise ValueError(f"Item {row}: Expired medicine cannot be purchased.")
+
+                try:
+                    qty = int(item_lists['quantity'][index] or 0)
+                    free_qty = int(item_lists['free_quantity'][index] or 0)
+                except (TypeError, ValueError):
+                    raise ValueError(f"Item {row}: Quantity and free quantity must be whole numbers.")
+                if qty < 0 or free_qty < 0:
+                    raise ValueError(f"Item {row}: Quantity cannot be negative.")
+                if qty == 0 and free_qty == 0:
+                    raise ValueError(f"Item {row}: Billed quantity or free quantity must be greater than zero.")
+
+                mrp_val = parse_money(item_lists['mrp'][index], 'MRP', row)
+                pr_val = parse_money(item_lists['purchase_rate'][index], 'Purchase rate', row)
+                sr_val = parse_money(item_lists['sale_rate'][index], 'Sale rate', row)
+                wr_val = parse_money(item_lists['wholesale_rate'][index], 'Wholesale rate', row)
+                rc_val = parse_money(item_lists['rate_c'][index], 'Rate C', row)
+                disc_pct = parse_money(item_lists['discount'][index], 'Discount', row)
+                total_val = parse_money(item_lists['total'][index], 'Line total', row)
+
+                if qty > 0 and pr_val <= 0:
+                    raise ValueError(f"Item {row}: Purchase rate must be greater than zero for billed quantity.")
+                if disc_pct > 100:
+                    raise ValueError(f"Item {row}: Discount must be between 0 and 100 percent.")
+
+                batch_key = (str(product.pk), batch_no.casefold(), expiry_date.isoformat())
+                if batch_key in seen_batches:
+                    raise ValueError(f"Item {row}: Duplicate product, batch number and expiry in this invoice.")
+                seen_batches.add(batch_key)
+
+                validated_items.append({
+                    'product': product, 'batch_number': batch_no, 'expiry_date': expiry_date,
+                    'mrp': mrp_val, 'purchase_rate': pr_val, 'sale_rate': sr_val,
+                    'wholesale_rate': wr_val, 'rate_c': rc_val, 'quantity': qty,
+                    'free_quantity': free_qty, 'discount_percentage': disc_pct,
+                    'total_amount': total_val,
+                })
+        except ValueError as exc:
+            return purchase_validation_error(str(exc))
+
+        try:
+            gross_amount = Decimal(request.POST.get('gross_amount') or '0')
+            discount_amount = Decimal(request.POST.get('discount_amount') or '0')
+            gst_amount = Decimal(request.POST.get('gst_amount') or '0')
+            net_amount = Decimal(request.POST.get('net_amount') or '0')
+            if any(not value.is_finite() or value < 0 for value in (gross_amount, discount_amount, gst_amount, net_amount)):
+                raise ValueError
+        except Exception:
+            return purchase_validation_error("Purchase totals contain invalid or negative amounts.")
+
         entry = PurchaseEntry.objects.create(
             supplier_id=supplier_id,
             invoice_number=invoice_number,
@@ -276,73 +396,28 @@ def purchase_entry_create(request):
             net_amount=net_amount,
             created_by=request.user if request.user.is_authenticated else None
         )
-        
-        # Extract item rows
-        product_ids = request.POST.getlist('product[]')
-        batches = request.POST.getlist('batch_number[]')
-        expiries = request.POST.getlist('expiry_date[]')
-        mrps = request.POST.getlist('mrp[]')
-        p_rates = request.POST.getlist('purchase_rate[]')
-        s_rates = request.POST.getlist('sale_rate[]')
-        wholesale_rates = request.POST.getlist('wholesale_rate[]')
-        rate_cs = request.POST.getlist('rate_c[]')
-        quantities = request.POST.getlist('quantity[]')
-        free_quantities = request.POST.getlist('free_quantity[]')
-        discounts = request.POST.getlist('discount_percentage[]')
-        totals = request.POST.getlist('total_amount[]')
-        
-        for i in range(len(product_ids)):
-            prod_id = product_ids[i]
-            batch_no = batches[i]
-            exp_date = expiries[i]
-            mrp_val = Decimal(mrps[i])
-            pr_val = Decimal(p_rates[i])
-            sr_val = Decimal(s_rates[i])
-            wr_val = Decimal(wholesale_rates[i]) if (i < len(wholesale_rates) and wholesale_rates[i]) else Decimal('0.00')
-            rc_val = Decimal(rate_cs[i]) if (i < len(rate_cs) and rate_cs[i]) else Decimal('0.00')
-            qty = int(quantities[i])
-            free_qty = int(free_quantities[i]) if free_quantities[i] else 0
-            disc_pct = Decimal(discounts[i]) if discounts[i] else Decimal('0.00')
-            total_val = Decimal(totals[i])
-            
-            # 1. Create Purchase Entry Item
-            PurchaseEntryItem.objects.create(
-                purchase_entry=entry,
-                product_id=prod_id,
-                batch_number=batch_no,
-                expiry_date=exp_date,
-                mrp=mrp_val,
-                purchase_rate=pr_val,
-                sale_rate=sr_val,
-                wholesale_rate=wr_val,
-                rate_c=rc_val,
-                quantity=qty,
-                free_quantity=free_qty,
-                discount_percentage=disc_pct,
-                total_amount=total_val
-            )
-            
-            # 2. Update/Create Batch Inventory Stock
+
+        for item in validated_items:
+            PurchaseEntryItem.objects.create(purchase_entry=entry, **item)
             batch, created = ProductBatch.objects.get_or_create(
-                product_id=prod_id,
-                batch_number=batch_no,
-                expiry_date=exp_date,
-                mrp=mrp_val,
-                purchase_rate=pr_val,
-                sale_rate=sr_val,
-                defaults={'quantity': 0, 'wholesale_rate': wr_val, 'rate_c': rc_val}
+                product=item['product'],
+                batch_number=item['batch_number'],
+                expiry_date=item['expiry_date'],
+                mrp=item['mrp'],
+                purchase_rate=item['purchase_rate'],
+                sale_rate=item['sale_rate'],
+                defaults={'quantity': 0, 'wholesale_rate': item['wholesale_rate'], 'rate_c': item['rate_c']}
             )
-            batch.quantity += (qty + free_qty)
-            batch.wholesale_rate = wr_val
-            batch.rate_c = rc_val
+            batch.quantity += item['quantity'] + item['free_quantity']
+            batch.wholesale_rate = item['wholesale_rate']
+            batch.rate_c = item['rate_c']
             batch.save()
-            
-        # 3. Update Supplier balance if Credit type
+
         if entry.payment_type == 'Credit':
             supplier = SupplierMaster.objects.get(id=supplier_id)
             supplier.opening_balance += entry.net_amount
             supplier.save()
-            
+
         from wholesaleApp.views.security_helpers import log_activity
         log_activity(
             request, 'CREATE', 'PurchaseEntry', entry.invoice_number,
@@ -352,10 +427,10 @@ def purchase_entry_create(request):
         from wholesaleApp.utils.list_helpers import invalidate_list_cache
         invalidate_list_cache('purchase_entries')
         invalidate_list_cache('product_batches')
-            
-        messages.success(request, f"Purchase Entry #{entry.invoice_number} recorded successfully! Stock added for {len(product_ids)} items.")
+
+        messages.success(request, f"Purchase Entry #{entry.invoice_number} recorded successfully! Stock added for {len(validated_items)} items.")
         return redirect('purchase_entry_list')
-        
+
     context = {
         **_supplier_state_context(request, suppliers),
         'products': products,
