@@ -153,7 +153,7 @@
                 </button>
             </div>
             <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill small fw-semibold">
-                <i class="bi bi-keyboard me-1"></i> F2: Focus Entry | F3: Rates & Margins | Enter: Add Item | F4: Quick Modal
+                <i class="bi bi-keyboard me-1"></i> F2: Product Search | F3: Rates & Margins | F4: Quick Add | F8: Save
             </span>
         </div>
 
@@ -1910,7 +1910,7 @@
             { id: "entryQty", next: "entryFree" },
             { id: "entryFree", next: "entryPrate" },
             { id: "entryPrate", next: "entryDiscPct" },
-            { id: "entryDiscPct", action: () => openBatchPricingModal() },
+            { id: "entryDiscPct", next: "entrySrate" },
             { id: "entrySrate", next: "entryWrate" },
             { id: "entryWrate", next: "entryRateC" },
             { id: "entryRateC", next: "entryMrp" },
@@ -1957,22 +1957,33 @@
         });
     }
 
+    // Prevent accidental form submission with Enter. Field-level handlers above
+    // still handle dropdown selection and moving to the next purchase field.
+    document.getElementById("entryForm").addEventListener("keydown", function(e) {
+        if (e.key !== "Enter") return;
+        const target = e.target;
+        if (target && (target.tagName === "INPUT" || target.tagName === "SELECT")) {
+            e.preventDefault();
+        }
+    }, true);
+
     document.addEventListener("keydown", function(e) {
         if (e.key === "F2") {
             e.preventDefault();
             document.getElementById("entryProdSearch").focus();
-        }
-        if (e.key === "F3") {
+        } else if (e.key === "F3") {
             e.preventDefault();
             openBatchPricingModal();
-        }
-        if (e.key === "F4") {
+        } else if (e.key === "F4") {
             e.preventDefault();
             if (document.activeElement && document.activeElement.id === "supplierSearch") {
                 openSupplierModal();
             } else {
                 openProductModal();
             }
+        } else if (e.key === "F8") {
+            e.preventDefault();
+            openSaveConfirmModal();
         }
     });
 
