@@ -352,9 +352,14 @@
                             <div class="form-text">Display pack: 10 Tab, 100ml Bottle, 1 Vial.</div>
                         </div>
                         <div class="col-lg-3 col-md-6 product-field">
-                            <label for="unitsPerStrip">Units per Pack</label>
+                            <label for="unitsPerStrip">Units per Strip / Pack</label>
                             <input type="number" id="unitsPerStrip" name="units_per_strip" class="form-control" value="{{ product.units_per_strip|default:1 }}" min="1" step="1" inputmode="numeric">
-                            <div class="form-text">Conversion factor; use 1 for bottles / single units.</div>
+                            <div class="form-text">Example: 10 tablets in one strip. Use 1 for bottles / single units.</div>
+                        </div>
+                        <div class="col-lg-3 col-md-6 product-field">
+                            <label for="stripsPerBox">Strips per Box</label>
+                            <input type="number" id="stripsPerBox" name="strips_per_box" class="form-control" value="{{ product.strips_per_box|default:1 }}" min="1" step="1" inputmode="numeric">
+                            <div class="form-text">Example: 10 strips in one box. Use 1 when not box-packed.</div>
                         </div>
                     </div>
                 </section>
