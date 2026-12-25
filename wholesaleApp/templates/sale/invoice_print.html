@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if invoice.is_retail %}RETAIL BILL{% else %}TAX INVOICE{% endif %} - {{ invoice.invoice_number }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- QR Code Library (lightweight, client-side) -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        /* General styling for browser view */
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 11px;
+            color: #212529;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .invoice-card {
+            background: #fff;
+            max-width: 210mm; /* A5 Landscape width is 210mm */
+            min-height: 148mm; /* A5 Landscape height is 148mm */
+            margin: 0 auto;
+            padding: 10mm;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            border-radius: 8px;
+            position: relative;
+        }
+
+        .table-invoice {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 8px;
+        }
+        
+        .table-invoice th {
+            background-color: #f1f3f5 !important;
+            color: #000;
+            border: 1px solid #bfbfbf;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 9px;
+            padding: 4px 6px;
+        }
+        
+        .table-invoice td {
+            border: 1px solid #dee2e6;
+            padding: 4px 6px;
+            font-size: 9.5px;
+        }
+
+        .border-double {
+            border-top: 3px double #000 !important;
+            border-bottom: 3px double #000 !important;
+        }
+
+        .legal-text {
+            font-size: 8px;
+            line-height: 1.2;
+            color: #495057;
+        }
+
+        .signature-box {
+            border-top: 1px solid #000;
+            margin-top: 25px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 9px;
+            padding-top: 3px;
+        }
+
+        /* Outstanding Balance Box */
+        .outstanding-box {
+            border: 1.5px solid #dc3545;
+            border-radius: 4px;
+            padding: 5px 8px;
+            margin-top: 6px;
+            background-color: #fff5f5;
+        }
+        .outstanding-box .outstanding-title {
+            font-size: 8.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #dc3545;
+            margin-bottom: 3px;
+            letter-spacing: 0.3px;
+        }
+        .outstanding-box .aging-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8.5px;
+        }
+        .outstanding-box .aging-table th {
+            background-color: #fde8e8 !important;
+            border: 1px solid #f5c6cb;
+            padding: 2px 4px;
+            font-weight: 700;
+            font-size: 7.5px;
+            text-align: center;
+            color: #721c24;
+        }
+        .outstanding-box .aging-table td {
+            border: 1px solid #f5c6cb;
+            padding: 2px 4px;
+            text-align: center;
+            font-weight: 600;
+        }
+        .outstanding-box .total-outstanding {
+            font-size: 10px;
+            font-weight: 800;
+            color: #dc3545;
+            text-align: right;
+            margin-top: 3px;
+        }
+
+        /* QR Code Container */
+        .qr-code-box {
+            display: inline-block;
+            padding: 3px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            background: #fff;
+        }
+
+        /* Print-specific layout styling */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm 10mm;
+            }
+            body {
+                background: #fff;
+                padding: 0;
+                margin: 0;
+            }
+            .invoice-card {
+                border: 1px solid #495057;
+                box-shadow: none;
+                padding: 4mm;
+                max-width: 100%;
+                height: 138mm;
+                min-height: 0;
+                border-radius: 0;
+                box-sizing: border-box;
+                margin: 0 0 3mm;
+                background: #fff;
+                page-break-inside: avoid;
+            }
+            .invoice-card + .invoice-card {
+                border-top: 1px solid #495057;
+            }
+            .invoice-card > div {
+                page-break-inside: avoid;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .table-invoice th {
+                background-color: #e9ecef !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .outstanding-box {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .outstanding-box .aging-table th {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .qr-code-box {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Toolbar (Hidden on print) -->
+<div class="container max-width-210mm no-print mb-4 d-flex justify-content-between">
+    <a href="{% url 'invoice_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="bi bi-arrow-left"></i> Back to Invoice List
+    </a>
+    <button class="btn btn-primary btn-sm rounded-pill px-4" onclick="window.print()">
+        <i class="bi bi-printer"></i> Print Invoice
+    </button>
+</div>
+
+<!-- Invoice Printable Area -->
+<div class="invoice-card d-flex flex-column justify-content-between">
+    <div>
+        <!-- INVOICE HEADER -->
+        <div class="row align-items-start border-bottom pb-2 mb-2">
+            <!-- Seller Firm Details -->
+            <div class="col-6">
+                <h4 class="text-primary fw-bold mb-1" style="font-size: 16px; letter-spacing: -0.5px;">{{ tenant.company_name }}</h4>
+                <div class="lh-sm text-dark">
+                    {{ tenant.address|default:"" }}<br>
+                    {% if tenant.phone %}<i class="bi bi-telephone"></i> {{ tenant.phone }}{% endif %}
+                    {% if tenant.email %} | <i class="bi bi-envelope"></i> {{ tenant.email }}{% endif %}
+                </div>
+                <div class="mt-1 d-flex gap-3">
+                    {% if tenant.gstin %}<div><strong>GSTIN:</strong> <span class="font-monospace fw-semibold">{{ tenant.gstin }}</span></div>{% endif %}
+                    {% if tenant.dl_number %}<div><strong>DL No:</strong> <span class="font-monospace fw-semibold">{{ tenant.dl_number }}</span></div>{% endif %}
+                </div>
+            </div>
+            
+            <!-- Invoice Meta Info + QR Code -->
+            <div class="col-6 text-end">
+                <div class="d-flex justify-content-end align-items-start gap-3">
+                    <!-- QR Code -->
+                    <div class="qr-code-box" id="qr-code-container" style="flex-shrink: 0;"></div>
+                    
+                    <!-- Invoice Details -->
+                    <div>
+                        <span class="badge invoice-type-badge {% if invoice.is_retail %}bg-success{% else %}bg-danger{% endif %} text-uppercase fw-bold px-3 py-1.5 mb-2" style="font-size: 10px; letter-spacing: 0.5px;">{% if invoice.is_retail %}Retail Bill{% else %}Tax Invoice{% endif %} - <span class="copy-label">ORIGINAL</span></span>
+                        <div class="small">
+                            <strong>Invoice No:</strong> <span class="font-monospace fw-bold">{{ invoice.invoice_number }}</span><br>
+                            <strong>Date:</strong> {{ invoice.invoice_date|date:"d-m-Y" }}<br>
+                            <strong>Payment Mode:</strong> <span class="fw-bold text-uppercase text-primary">{{ invoice.payment_type }}</span>
+                            {% if invoice.eway_bill %}
+                            <br><strong>E-Way Bill:</strong> <span class="fw-bold text-uppercase">{{ invoice.eway_bill }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BUYER & BILL DETAILS -->
+        <div class="row mb-2 bg-light p-2 rounded mx-0 border" style="font-size: 10px;">
+            {% if invoice.is_retail %}
+            <div class="col-6 border-end">
+                <span class="text-uppercase text-muted fw-bold" style="font-size: 8px; display: block; margin-bottom: 2px;">Patient Details (B2C Cash Memo)</span>
+                <strong class="text-dark" style="font-size: 11px;">{{ invoice.patient_name }}</strong>
+                <div class="text-dark mt-1">
+                    {% if invoice.patient_mobile %}
+                    <strong>Mobile:</strong> {{ invoice.patient_mobile }}
+                    {% else %}
+                    <strong>Mobile:</strong> Not Provided
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-6 ps-3">
+                <span class="text-uppercase text-muted fw-bold" style="font-size: 8px; display: block; margin-bottom: 2px;">Consultant Details</span>
+                <table class="table table-sm table-borderless mb-0 lh-sm" style="font-size: 9.5px;">
+                    <tr>
+                        <td class="p-0 text-muted" style="width: 35%;">Prescribed By:</td>
+                        <td class="p-0 fw-bold text-primary">{{ invoice.doctor_name|default:"Self / OTC" }}</td>
+                    </tr>
+                </table>
+            </div>
+            {% else %}
+            <div class="col-6 border-end">
+                <span class="text-uppercase text-muted fw-bold" style="font-size: 10px; display: block; margin-bottom: 2px;">Billed To </span>
+                <strong class="text-dark" style="font-size: 11px;">{{ customer.name }}</strong>
+                <div class="text-dark mt-1">
+                    {{ customer.address|default:"" }}, {{ customer.city }}, {{ customer.state }} - {{ customer.pincode }}
+                </div>
+                {% if customer.dl_number_1 or customer.dl_number_2 %}
+                <div class="mt-1"><strong>DL No:</strong> <span class="font-monospace">{{ customer.dl_number_1|default:'' }}{% if customer.dl_number_2 %}, {{ customer.dl_number_2 }}{% endif %}</span></div>
+                {% endif %}
+                {% if customer.mobile %}
+                <div><strong>Mobile:</strong> {{ customer.mobile }}</div>
+                {% endif %}
+            </div>
+            <div class="col-6 ps-3">
+                <span class="text-uppercase text-muted fw-bold" style="font-size: 8px; display: block; margin-bottom: 2px;">Registration / Contact Details</span>
+                <table class="table table-sm table-borderless mb-0 lh-sm" style="font-size: 9.5px;">
+                    <tr>
+                        <td class="p-0 text-muted" style="width: 30%;">Mobile:</td>
+                        <td class="p-0 fw-semibold">{{ customer.mobile }}</td>
+                    </tr>
+                    {% if customer.gstin %}
+                    <tr>
+                        <td class="p-0 text-muted">GSTIN:</td>
+                        <td class="p-0 fw-semibold font-monospace text-uppercase">{{ customer.gstin }}</td>
+                    </tr>
+                    {% endif %}
+                    {% if customer.dl_number_1 or customer.dl_number_2 %}
+                    <tr>
+                        <td class="p-0 text-muted">DL Numbers:</td>
+                        <td class="p-0 font-monospace">
+                            {{ customer.dl_number_1|default:"" }}{% if customer.dl_number_2 %}, {{ customer.dl_number_2 }}{% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ITEMS TABLE -->
+        <table class="table-invoice text-center">
+            <thead>
+                <tr>
+                    <th style="width: 4%;">#</th>
+                    <th style="width: 9%;">HSN</th>
+                    <th class="text-start" style="width: 25%;">Product Name</th>
+                    <th style="width: 7%;">Pack</th>
+                    <th style="width: 10%;">Batch No</th>
+                    <th style="width: 8%;">Expiry</th>
+                    <th style="width: 6%;">{% if invoice.is_retail %}Qty (Units){% else %}Qty (Strips){% endif %}</th>
+                    <th style="width: 5%;">{% if invoice.is_retail %}Free (Units){% else %}Free (Strips){% endif %}</th>
+                    <th style="width: 7%;">MRP (₹)</th>
+                    <th style="width: 8%;">Rate (₹)</th>
+                    <th style="width: 5%;">Disc %</th>
+                    <th style="width: 6%;">GST %</th>
+                    <th class="text-end" style="width: 10%;">Amount (₹)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for det in item_details %}
+                    <tr>
+                        <td>{{ det.idx }}</td>
+                        <td class="font-monospace small">{{ det.hsn_code|default:"—" }}</td>
+                        <td class="text-start"><strong>{{ det.product_name }}</strong></td>
+                        <td>{{ det.pack_size }}</td>
+                        <td class="font-monospace fw-semibold">{{ det.batch_number }}</td>
+                        <td class="font-monospace">{{ det.expiry_mask }}</td>
+                        <td>{{ det.qty|floatformat:"-4" }}</td>
+                        <td>{{ det.free_qty|floatformat:"-4" }}</td>
+                        <td class="text-end">₹{{ det.mrp|floatformat:2 }}</td>
+                        <td class="text-end">₹{{ det.rate|floatformat:2 }}</td>
+                        <td class="text-danger">{{ det.disc_pct|floatformat:1 }}%</td>
+                        <td>{{ det.gst_pct|floatformat:0 }}%</td>
+                        <td class="text-end fw-semibold">₹{{ det.amount|floatformat:2 }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- INVOICE FOOTER (CALCULATIONS & LEGAL SUMMARY) -->
+    <div>
+        <div class="row align-items-end mt-2">
+            <!-- Left Side: Terms, Word Amount & Tax Splits -->
+            <div class="col-8">
+                <!-- Tax breakdown details table -->
+                <div class="bg-light p-1.5 rounded border mb-2">
+                    <table class="w-100 text-center" style="font-size: 8.5px; border-collapse: collapse;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #dee2e6;">
+                                <th class="text-start p-0 bg-transparent" style="font-weight: bold; border:none;">GST Split Summary</th>
+                                <th class="p-0 bg-transparent" style="font-weight: bold; border:none;">Taxable Value</th>
+                                <th class="p-0 bg-transparent" style="font-weight: bold; border:none;">CGST Amt (50%)</th>
+                                <th class="p-0 bg-transparent" style="font-weight: bold; border:none;">SGST Amt (50%)</th>
+                                <th class="p-0 bg-transparent" style="font-weight: bold; border:none;">Total GST Tax</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="text-start p-0 fw-semibold">Intrastate CGST + SGST (Local Sale)</td>
+                                <td class="p-0">₹{{ total_taxable_value|floatformat:2 }}</td>
+                                <td class="p-0">₹{{ cgst_total|floatformat:2 }}</td>
+                                <td class="p-0">₹{{ sgst_total|floatformat:2 }}</td>
+                                <td class="p-0 fw-bold text-success">₹{{ total_gst_calculated|floatformat:2 }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="small fw-semibold text-dark mb-1">
+                    Total Items: <span class="text-primary">{{ total_item_count }}</span>
+                    <span class="ms-3">Total Qty: <span class="text-primary">{{ total_quantity|floatformat:"-4" }}</span></span>
+                </div>
+
+                <div class="small fw-semibold text-dark mb-1">
+                    Amount in Words: <span class="text-primary text-capitalize font-monospace" style="font-size: 10px;">{{ net_amount_words }}</span>
+                </div>
+                
+                <div class="legal-text">
+                    <strong>Terms & Conditions:</strong><br>
+                    1. Goods once sold will not be returned or exchanged under any circumstances.<br>
+                    2. Dispute, if any, will be subject to local jurisdiction only.
+                </div>
+
+                <!-- OUTSTANDING BALANCE WITH AGING (Only for Credit customers with balance > 0) -->
+                {% if outstanding_balance and not invoice.is_retail %}
+                <div class="outstanding-box">
+                    <div class="outstanding-title">
+                        <i class="bi bi-exclamation-triangle-fill"></i> Customer Outstanding Balance
+                    </div>
+                    <table class="aging-table">
+                        <thead>
+                            <tr>
+                                <th>0-30 Days</th>
+                                <th>31-60 Days</th>
+                                <th>61-90 Days</th>
+                                <th>90+ Days</th>
+                                <th style="background-color: #dc3545 !important; color: #fff !important;">TOTAL DUE</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>₹{{ aging_0_30|floatformat:2 }}</td>
+                                <td>₹{{ aging_31_60|floatformat:2 }}</td>
+                                <td>₹{{ aging_61_90|floatformat:2 }}</td>
+                                <td class="{% if aging_90_plus %}text-danger fw-bold{% endif %}">₹{{ aging_90_plus|floatformat:2 }}</td>
+                                <td class="fw-bold" style="color: #dc3545;">₹{{ outstanding_balance|floatformat:2 }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="total-outstanding">
+                        Total Outstanding: ₹{{ outstanding_balance|floatformat:2 }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Right Side: Calculations summary & Signature -->
+            <div class="col-4">
+                <table class="w-100 border-double font-monospace" style="font-size: 10px; line-height: 1.4;">
+                    <tr>
+                        <td class="text-muted py-1">Taxable Amt:</td>
+                        <td class="text-end fw-semibold py-1">₹{{ total_taxable_value|floatformat:2 }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Total Tax (GST):</td>
+                        <td class="text-end text-success fw-semibold">₹{{ total_gst_calculated|floatformat:2 }}</td>
+                    </tr>
+                    <tr class="fw-bold border-top" style="font-size: 12px;">
+                        <td class="py-1.5 text-primary">GRAND TOTAL:</td>
+                        <td class="text-end text-primary py-1.5">₹{{ invoice.net_amount|floatformat:2 }}</td>
+                    </tr>
+                </table>
+                
+                <div class="signature-box mt-3">
+                    For {{ tenant.company_name }}<br>
+                    <div style="height: 35px;"></div>
+                    <span class="small text-muted fw-normal">(Authorized Signatory)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Generate QR Code with invoice details
+    document.addEventListener('DOMContentLoaded', function() {
+        var qrData = "Invoice: {{ invoice.invoice_number }}\nDate: {{ invoice.invoice_date|date:'d-m-Y' }}\n{% if customer %}Customer: {{ customer.name }}\n{% endif %}{% for det in item_details %}{{ det.product_name }} x {{ det.qty }}{% if not forloop.last %}, {% endif %}{% endfor %}\nTotal: Rs.{{ invoice.net_amount }}";
+        
+        var qrContainer = document.getElementById('qr-code-container');
+        if (qrContainer && typeof QRCode !== 'undefined') {
+            new QRCode(qrContainer, {
+                text: qrData,
+                width: 72,
+                height: 72,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        // Print an original and a copy in the two halves of one A4 sheet.
+        var originalInvoice = document.querySelector('.invoice-card');
+        if (originalInvoice && !document.querySelector('.invoice-copy')) {
+            var invoiceCopy = originalInvoice.cloneNode(true);
+            invoiceCopy.classList.add('invoice-copy');
+            var copyLabel = invoiceCopy.querySelector('.copy-label');
+            if (copyLabel) {
+                copyLabel.textContent = 'COPY';
+            }
+            originalInvoice.parentNode.appendChild(invoiceCopy);
+        }
+        
+        // Automatically trigger print dialog on page load
+        setTimeout(function() {
+            window.print();
+        }, 500);
+    });
+</script>
+</body>
+</html>

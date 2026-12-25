@@ -1,0 +1,137 @@
+{% extends 'includes/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 rounded-4 max-width-700 mx-auto">
+    <div class="card-header bg-white py-3 border-bottom-0">
+        <h5 class="mb-0 text-primary fw-bold">
+            <i class="bi bi-building-gear"></i> {{ page_title }}
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="row g-3 mb-3">
+                <div class="col-md-12">
+                    <label class="form-label text-muted small fw-bold">Assigned Owner User <span class="text-danger">*</span></label>
+                    <select name="owner_user_id" class="form-select" required>
+                        <option value="">-- Select Owner / Creator User --</option>
+                        {% for u in owner_users %}
+                        <option value="{{ u.id }}" {% if tenant.user_id == u.id or user.id == u.id and not tenant %}selected{% endif %}>
+                            {{ u.username }} ({% if u.get_full_name %}{{ u.get_full_name }}{% else %}{{ u.email|default:'No Email' }}{% endif %}) - Role: {{ u.profile.role|default:'User' }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text text-muted">Select the registered user who owns and manages this firm.</div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Short Tenant Identifier <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" value="{{ tenant.name|default:'' }}" placeholder="e.g. main_shop" required>
+                    <div class="form-text text-muted">A short, unique code name (no spaces).</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Legal Business Name <span class="text-danger">*</span></label>
+                    <input type="text" name="company_name" class="form-control" value="{{ tenant.company_name|default:'' }}" placeholder="e.g. EasyPharma Wholesale Pvt Ltd" required>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-bold">Business Address</label>
+                <textarea name="address" class="form-control" rows="3" placeholder="Full physical address">{{ tenant.address|default:'' }}</textarea>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold" for="tenantCity">City</label>
+                    <input type="text" name="city" id="tenantCity" class="form-control" value="{{ city_value|default:'' }}" placeholder="e.g. Mumbai">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold" for="tenantState">State / UT <span class="text-danger">*</span></label>
+                    <select name="state_code" id="tenantState" class="form-select" required>
+                        <option value="">-- Select State / UT --</option>
+                        {% for code, state_name in state_choices %}
+                        <option value="{{ code }}" {% if selected_state_code == code %}selected{% endif %}>{{ state_name }} ({{ code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Phone Number</label>
+                    <input type="text" name="phone" class="form-control" value="{{ tenant.phone|default:'' }}" placeholder="e.g. +91 9999999999">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Email Address</label>
+                    <input type="email" name="email" class="form-control" value="{{ tenant.email|default:'' }}" placeholder="e.g. contact@yourfirm.com">
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">GSTIN (Tax Registration)</label>
+                    <input type="text" name="gstin" class="form-control font-monospace" value="{{ form_data.gstin|default:tenant.gstin|default:'' }}" placeholder="15-digit GSTIN" maxlength="15">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">GST Dealer Type <span class="text-danger">*</span></label>
+                    <select name="gst_dealer_type" class="form-select" required>
+                        <option value="Regular" {% if tenant.gst_dealer_type|default:'Regular' == 'Regular' %}selected{% endif %}>Registered (Regular)</option>
+                        <option value="Composition" {% if tenant.gst_dealer_type == 'Composition' %}selected{% endif %}>Registered (Composition Scheme)</option>
+                        <option value="Unregistered" {% if tenant.gst_dealer_type == 'Unregistered' %}selected{% endif %}>Unregistered</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Drug License Number (DL No)</label>
+                    <input type="text" name="dl_number" class="form-control font-monospace" value="{{ tenant.dl_number|default:'' }}" placeholder="e.g. DL-20-4567/DL-21-4568">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Drug License Expiry Date (DL Expiry)</label>
+                    <input type="date" name="dl_expiry_date" class="form-control" value="{{ tenant.dl_expiry_date|date:'Y-m-d'|default:'' }}">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label text-muted small fw-bold">Business Mode</label>
+                <select name="business_mode" class="form-select" required>
+                    <option value="Wholesale" {% if tenant.business_mode|default:'Wholesale' == 'Wholesale' %}selected{% endif %}>Wholesale Only</option>
+                    <option value="Dual" {% if tenant.business_mode == 'Dual' %}selected{% endif %}>Retail + Wholesale (Dual Mode)</option>
+                </select>
+                <div class="form-text text-muted">Dual mode enables loose-unit retail sales invoicing on the billing desk.</div>
+            </div>
+
+            <div class="mb-4 form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="is_active" id="isActiveSwitch" {% if tenant.is_active|default:True %}checked{% endif %}>
+                <label class="form-check-label text-muted small fw-bold" for="isActiveSwitch">Is Active (Tenant is operational)</label>
+            </div>
+
+            <div class="d-flex gap-2 justify-content-end">
+                <button type="submit" class="btn btn-success px-4 rounded-pill">Save Tenant Firm</button>
+                <a href="{% url 'tenant_list' %}" class="btn btn-secondary px-4 rounded-pill">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    (() => {
+        const gstinInput = document.querySelector('input[name="gstin"]');
+        const stateSelect = document.getElementById('tenantState');
+        if (!gstinInput || !stateSelect) return;
+
+        gstinInput.addEventListener('input', () => {
+            const stateCode = gstinInput.value.trim().slice(0, 2);
+            if ([...stateSelect.options].some(option => option.value === stateCode)) {
+                stateSelect.value = stateCode;
+            }
+        });
+    })();
+</script>
+{% endblock %}

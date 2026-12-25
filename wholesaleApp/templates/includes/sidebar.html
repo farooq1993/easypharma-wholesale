@@ -1,158 +1,430 @@
 <!-- Sidebar -->
-<div class="sidebar text-white" style="width: 260px; min-height: 100vh; position: fixed; overflow-y: auto; z-index: 1000; background-color: #6f42c1;">
-    <div class="p-3 border-bottom border-light border-opacity-20">
-        <h4 class="text-white mb-0">
-            <i class="bi bi-building-fill"></i> Easy Pharma
-        </h4>
-        <small class="text-light opacity-75">Wholesale Management</small>
+<div class="sidebar text-white">
+    <div class="p-3 border-bottom border-white border-opacity-10 sidebar-header d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2 overflow-hidden">
+            <i class="bi bi-building-fill sidebar-brand-icon text-white fs-4"></i>
+            <div class="header-text overflow-hidden">
+                <h5 class="text-white mb-0 text-truncate fw-bold" title="{{ current_tenant.company_name|default:'Easy Pharma' }}">
+                    {{ current_tenant.company_name|default:"Easy Pharma" }}
+                </h5>
+                <small class="text-white opacity-75 small" style="font-size: 0.72rem;">Wholesale Management</small>
+            </div>
+        </div>
+        <button class="btn btn-sm text-white-50 p-1 d-md-none border-0" type="button" onclick="toggleSidebar()" title="Close Sidebar">
+            <i class="bi bi-x-lg fs-5 text-white"></i>
+        </button>
     </div>
     
-    <div class="p-3">
-        <ul class="nav flex-column">
+    <div class="p-2 py-3">
+        <ul class="nav flex-column gap-1" id="sidebarMenuAccordion">
             
-            <li class="nav-item mb-1">
-                <a href="{% url 'home' %}" class="nav-link text-white active">
-                    <i class="bi bi-speedometer2 me-2"></i> Dashboard
+            <li class="nav-item">
+                <a href="{% url 'home' %}" class="nav-link text-white d-flex align-items-center" title="Dashboard">
+                    <i class="bi bi-speedometer2 me-2 fs-5"></i>
+                    <span class="menu-text">Dashboard</span>
                 </a>
             </li>
+
+            <!-- Sales Transactions -->
+            {% if 'sales_view' in user_perms or 'sales_create' in user_perms or 'sales_reprint' in user_perms or 'sales_return_view' in user_perms or 'payment_collection_view' in user_perms %}
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#salesCollapse" role="button" title="Sales / Billing">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-cart-fill me-2 fs-5"></i>
+                        <span class="menu-text">Sales / Billing</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
+                </a>
+                <div class="collapse ms-3" id="salesCollapse" data-bs-parent="#sidebarMenuAccordion">
+                    <ul class="nav flex-column">
+                        {% if 'sales_create' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'invoice_create' %}" class="nav-link text-light py-1.5"><span class="menu-text">Create Sales Bill</span></a></li>
+                        {% endif %}
+                        {% if 'sales_view' in user_perms or 'sales_reprint' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'invoice_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Sales Invoices List</span></a></li>
+                        {% endif %}
+                        {% if 'sales_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'invoice_email_bulk' %}" class="nav-link text-light py-1.5"><span class="menu-text">Email Bills (Bulk)</span></a></li>
+                        <li class="nav-item"><a href="{% url 'delivery_management' %}" class="nav-link text-light py-1.5"><span class="menu-text">Delivery Management</span></a></li>
+                        {% endif %}
+                        {% if 'sales_return_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'sales_return_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Sales Return</span></a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </li>
+            {% endif %}
+
+            <!-- Purchase Transactions -->
+            {% if 'po_view' in user_perms or 'purchase_view' in user_perms or 'purchase_return_view' in user_perms or 'supplier_payment_view' in user_perms %}
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#purchaseCollapse" role="button" title="Purchase">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-bag-fill me-2 fs-5"></i>
+                        <span class="menu-text">Purchase</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
+                </a>
+                <div class="collapse ms-3" id="purchaseCollapse" data-bs-parent="#sidebarMenuAccordion">
+                    <ul class="nav flex-column">
+                        {% if 'po_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'po_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Purchase Order</span></a></li>
+                        {% endif %}
+                        {% if 'purchase_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'purchase_entry_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Purchase Entry (Bill)</span></a></li>
+                        <li class="nav-item"><a href="{% url 'batch_update_list' %}" class="nav-link text-light py-1.5"><span class="menu-text text-warning fw-semibold"><i class="bi bi-pencil-square me-1"></i> Batch MRP &amp; Exp Change</span></a></li>
+                        {% endif %}
+                        {% if 'purchase_return_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'purchase_return_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Purchase Return</span></a></li>
+                        {% endif %}
+                        {% if 'supplier_payment_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'supplier_payment_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Payment to Supplier</span></a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </li>
+            {% endif %}
 
             <!-- Masters -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#mastersCollapse" role="button">
-                    <i class="bi bi-folder-fill me-2"></i> Masters
+            {% if 'area_view' in user_perms or 'product_view' in user_perms or 'supplier_view' in user_perms or 'customer_view' in user_perms %}
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#mastersCollapse" role="button" title="Masters">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-folder-fill me-2 fs-5"></i>
+                        <span class="menu-text">Masters</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
                 </a>
-                <div class="collapse ms-3" id="mastersCollapse">
+                <div class="collapse ms-3" id="mastersCollapse" data-bs-parent="#sidebarMenuAccordion">
                     <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Area Master</a></li>
-                        <li class="nav-item"><a href="{% url 'company_list' %}" class="nav-link text-light">Company Master</a></li>
-                        <li class="nav-item"><a href="{% url 'drug_list' %}" class="nav-link text-light">Drug Composition</a></li>
-                        <li class="nav-item"><a href="{% url 'type_list' %}" class="nav-link text-light">Product Type / Form</a></li>
-                        <li class="nav-item"><a href="{% url 'supplier_list' %}" class="nav-link text-light">Supplier Master</a></li>
-                        <li class="nav-item"><a href="{% url 'customer_list' %}" class="nav-link text-light">Customer Master</a></li>
-                        <li class="nav-item"><a href="{% url 'product_list' %}" class="nav-link text-light">Product Master</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Godown / Rack Master</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Scheme / Discount Master</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Unit / HSN Master</a></li>
+                        {% if 'customer_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'customer_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Customer Master</span></a></li>
+                        {% endif %}
+                        {% if 'supplier_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'supplier_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Supplier Master</span></a></li>
+                        {% endif %}
+                        {% if 'product_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'product_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Product Master</span></a></li>
+                        <li class="nav-item"><a href="{% url 'company_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Company Master</span></a></li>
+                        <li class="nav-item"><a href="{% url 'mr_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">MR Master (Sales Rep)</span></a></li>
+                        {% endif %}
+                        {% if 'area_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'area_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Area Master</span></a></li>
+                        {% endif %}
+                        {% if 'product_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'tax_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Tax Master (GST Slabs)</span></a></li>
+                        <li class="nav-item"><a href="{% url 'drug_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Drug Salt</span></a></li>
+                        <li class="nav-item"><a href="{% url 'type_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Product Type / Form</span></a></li>
+                        <li class="nav-item"><a href="{% url 'schedule_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Schedule Master</span></a></li>
+                        <li class="nav-item"><a href="{% url 'scheme_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Scheme / Discount</span></a></li>
+                        {% endif %}
                     </ul>
                 </div>
             </li>
-
-            <!-- Transactions -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#transCollapse" role="button">
-                    <i class="bi bi-cart-fill me-2"></i> Transactions
-                </a>
-                <div class="collapse ms-3" id="transCollapse">
-                    <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Purchase</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Purchase Return</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Sales / Billing</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Sales Return</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Payment Collection</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Payment to Supplier</a></li>
-                    </ul>
-                </div>
-            </li>
+            {% endif %}
 
             <!-- Inventory / Stock -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#stockCollapse" role="button">
-                    <i class="bi bi-box-seam-fill me-2"></i> Inventory
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#stockCollapse" role="button" title="Inventory">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-box-seam-fill me-2 fs-5"></i>
+                        <span class="menu-text">Inventory</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
                 </a>
-                <div class="collapse ms-3" id="stockCollapse">
+                <div class="collapse ms-3" id="stockCollapse" data-bs-parent="#sidebarMenuAccordion">
                     <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Stock Summary</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Batch &amp; Expiry Tracking</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Stock Adjustment</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Godown Transfer</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Damaged / Expired Stock</a></li>
+                        <li class="nav-item"><a href="{% url 'reports_dashboard' %}?tab=stock" class="nav-link text-light py-1.5"><span class="menu-text">Stock Valuation</span></a></li>
+                        <li class="nav-item"><a href="{% url 'reports_dashboard' %}?tab=expiry" class="nav-link text-light py-1.5"><span class="menu-text">Expiry Alerts</span></a></li>
                     </ul>
                 </div>
             </li>
 
+            {% if 'customer_ledger' in user_perms or 'report_outstanding' in user_perms or 'payment_collection_view' in user_perms or 'expense_view' in user_perms or 'view_margins' in user_perms %}
             <!-- Accounts / Ledger -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#accountsCollapse" role="button">
-                    <i class="bi bi-wallet2 me-2"></i> Accounts
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#accountsCollapse" role="button" title="Accounts">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-wallet2 me-2 fs-5"></i>
+                        <span class="menu-text">Accounts</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
                 </a>
-                <div class="collapse ms-3" id="accountsCollapse">
+                <div class="collapse ms-3" id="accountsCollapse" data-bs-parent="#sidebarMenuAccordion">
                     <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Customer Ledger</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Supplier Ledger</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Outstanding / Dues</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Cash / Bank Book</a></li>
+                        <li class="nav-item"><a href="{% url 'report_profit_loss' %}" class="nav-link text-light py-1.5"><span class="menu-text text-success fw-semibold"><i class="bi bi-graph-up-arrow me-1"></i> Net Profit &amp; Loss (P&amp;L)</span></a></li>
+                        {% if 'customer_ledger' in user_perms or 'expense_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'expense_list' %}" class="nav-link text-light py-1.5"><span class="menu-text text-warning fw-semibold"><i class="bi bi-wallet2 me-1"></i> Daily Expenses</span></a></li>
+                        {% endif %}
+                        {% if 'payment_collection_view' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'customer_payment_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Payment Collection</span></a></li>
+                        {% endif %}
+                        {% if 'customer_ledger' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'customer_ledger' %}" class="nav-link text-light py-1.5"><span class="menu-text">Customer Ledger</span></a></li>
+                        {% endif %}
+                        {% if 'report_outstanding' in user_perms %}
+                        <li class="nav-item"><a href="{% url 'report_outstanding' %}" class="nav-link text-light py-1.5"><span class="menu-text">Outstanding Ledger</span></a></li>
+                        {% endif %}
                     </ul>
                 </div>
             </li>
+            {% endif %}
 
             <!-- Compliance -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#complianceCollapse" role="button">
-                    <i class="bi bi-shield-check me-2"></i> Compliance
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#complianceCollapse" role="button" title="Compliance">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-shield-check me-2 fs-5"></i>
+                        <span class="menu-text">Compliance</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
                 </a>
-                <div class="collapse ms-3" id="complianceCollapse">
+                <div class="collapse ms-3" id="complianceCollapse" data-bs-parent="#sidebarMenuAccordion">
                     <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Drug License Renewal</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">GST Filing Reminders</a></li>
+                        <li class="nav-item"><a href="{% url 'tally_dashboard' %}" class="nav-link text-light py-1.5"><span class="menu-text">Tally Integration</span></a></li>
                     </ul>
                 </div>
             </li>
 
             <!-- Reports -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#reportsCollapse" role="button">
-                    <i class="bi bi-bar-chart-fill me-2"></i> Reports
+            {% if 'sales_view' in user_perms or 'sales_reprint' in user_perms or 'view_margins' in user_perms or 'customer_view' in user_perms or 'supplier_view' in user_perms %}
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#reportsCollapse" role="button" title="Reports">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-bar-chart-fill me-2 fs-5"></i>
+                        <span class="menu-text">Reports</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
                 </a>
-                <div class="collapse ms-3" id="reportsCollapse">
+                <div class="collapse ms-3" id="reportsCollapse" data-bs-parent="#sidebarMenuAccordion">
                     <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Sales Report</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Purchase Report</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Stock / Expiry Report</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">GST Report</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Profit &amp; Loss</a></li>
+                        <li class="nav-item"><a href="{% url 'report_profit' %}" class="nav-link text-light py-1.5"><span class="menu-text text-warning fw-semibold"><i class="bi bi-graph-up-arrow me-1"></i> Profit Report</span></a></li>
+                        <li class="nav-item"><a href="{% url 'reports_dashboard' %}" class="nav-link text-light py-1.5"><span class="menu-text">Reports Hub</span></a></li>
+                        <li class="nav-item"><a href="{% url 'reports_dashboard' %}?tab=sales" class="nav-link text-light py-1.5"><span class="menu-text">GST Sales Summary</span></a></li>
+                        <li class="nav-item"><a href="{% url 'reports_dashboard' %}?tab=customer" class="nav-link text-light py-1.5"><span class="menu-text">Customer-wise Sales</span></a></li>
+                        <li class="nav-item"><a href="{% url 'archive_dashboard' %}" class="nav-link text-light py-1.5"><span class="menu-text">Yearly Archives</span></a></li>
                     </ul>
                 </div>
             </li>
+            {% endif %}
 
             <!-- Settings -->
-            <li class="nav-item mt-3">
-                <a class="nav-link text-white" data-bs-toggle="collapse" href="#settingsCollapse" role="button">
-                    <i class="bi bi-gear-fill me-2"></i> Settings
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center justify-content-between" data-bs-toggle="collapse" href="#settingsCollapse" role="button" title="Settings">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-gear-fill me-2 fs-5"></i>
+                        <span class="menu-text">Settings</span>
+                    </div>
+                    <i class="bi bi-chevron-down small menu-text opacity-75"></i>
                 </a>
-                <div class="collapse ms-3" id="settingsCollapse">
+                <div class="collapse ms-3" id="settingsCollapse" data-bs-parent="#sidebarMenuAccordion">
                     <ul class="nav flex-column">
-                        <li class="nav-item"><a href="#" class="nav-link text-light">User Management</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Company Profile</a></li>
-                        <li class="nav-item"><a href="#" class="nav-link text-light">Backup / Restore</a></li>
+                        {% if user.is_superuser %}
+                        <li class="nav-item"><a href="{% url 'tenant_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Tenant Management</span></a></li>
+                        {% endif %}
+                        {% if user.is_superuser or user_profile.is_tenant_admin %}
+                        <li class="nav-item"><a href="{% url 'user_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">User Management</span></a></li>
+                        <li class="nav-item"><a href="{% url 'user_permission_matrix' %}" class="nav-link text-light py-1.5"><span class="menu-text">Permissions Matrix</span></a></li>
+                        <li class="nav-item"><a href="{% url 'financial_year_list' %}" class="nav-link text-light py-1.5"><span class="menu-text">Financial Years</span></a></li>
+                        {% endif %}
                     </ul>
                 </div>
             </li>
 
+            <!-- Help and keyboard shortcuts -->
+            <li class="nav-item">
+                <a class="nav-link text-white d-flex align-items-center" href="#" data-bs-toggle="modal" data-bs-target="#needHelpModal" title="Need Help and keyboard shortcuts">
+                    <i class="bi bi-headset me-2 fs-5"></i>
+                    <span class="menu-text">Need Help</span>
+                </a>
+            </li>
+
+            <!-- Logout Option -->
+            <li class="nav-item mt-3 border-top border-white border-opacity-10 pt-2">
+                <a href="{% url 'logout' %}" class="nav-link text-danger fw-bold d-flex align-items-center" title="Logout" style="color: #fca5a5 !important;">
+                    <i class="bi bi-box-arrow-right me-2 fs-5" style="color: #fca5a5 !important;"></i>
+                    <span class="menu-text">Logout</span>
+                </a>
+            </li>
         </ul>
     </div>
 </div>
 
+<div class="modal fade" id="needHelpModal" tabindex="-1" aria-labelledby="needHelpModalLabel" aria-hidden="true"
+     data-sales-url="{% if 'sales_create' in user_perms %}{% url 'invoice_create' %}{% endif %}"
+     data-purchase-url="{% if 'purchase_create' in user_perms %}{% url 'purchase_entry_create' %}{% endif %}">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header bg-primary text-white">
+                <div>
+                    <h5 class="modal-title fw-bold" id="needHelpModalLabel"><i class="bi bi-keyboard me-2"></i>Need Help?</h5>
+                    <div class="small text-white-50">Keyboard shortcuts for faster daily work</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-info py-2 small">
+                    Shortcuts work when no other modal is open. F2 is context-sensitive inside billing screens, as noted below.
+                </div>
+                <h6 class="fw-bold text-primary mb-2">Quick Navigation</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm align-middle">
+                        <tbody>
+                            {% if 'sales_create' in user_perms %}
+                            <tr><td><kbd>F1</kbd></td><td>Open New Sales Invoice</td></tr>
+                            {% endif %}
+                            {% if 'purchase_create' in user_perms %}
+                            <tr><td><kbd>F2</kbd></td><td>Open New Purchase Entry</td></tr>
+                            {% endif %}
+                            <tr><td><kbd>Esc</kbd></td><td>Close the current dialog or suggestion list</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h6 class="fw-bold text-primary mb-2">Sales Invoice</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm align-middle">
+                        <tbody>
+                            <tr><td><kbd>F2</kbd></td><td>Focus product entry / start a new invoice row</td></tr>
+                            <tr><td><kbd>F3</kbd> or <kbd>Alt</kbd>+<kbd>R</kbd></td><td>Switch the selling rate</td></tr>
+                            <tr><td><kbd>F4</kbd></td><td>Quick Add Customer / Retailer</td></tr>
+                            <tr><td><kbd>Enter</kbd></td><td>Move to the next field while entering invoice items</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h6 class="fw-bold text-primary mb-2">Purchase Entry</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm align-middle">
+                        <tbody>
+                            <tr><td><kbd>F2</kbd></td><td>Focus product entry (purchase page only; elsewhere opens New Purchase Entry)</td></tr>
+                            <tr><td><kbd>F3</kbd></td><td>Open Rates &amp; Margins</td></tr>
+                            <tr><td><kbd>F4</kbd></td><td>Quick Add Supplier when supplier search is focused; otherwise Quick Add Product</td></tr>
+                            <tr><td><kbd>Enter</kbd></td><td>Move through purchase entry fields / add the item</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h6 class="fw-bold text-primary mb-2">Useful Shortcuts</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm align-middle">
+                        <tbody>
+                            <tr><td><kbd>F4</kbd></td><td>Add the highlighted new item in product/customer/supplier search lists</td></tr>
+                            <tr><td><kbd>Alt</kbd>+<kbd>A</kbd></td><td>Quick Add Area in customer forms</td></tr>
+                            <tr><td><kbd>Alt</kbd>+<kbd>S</kbd></td><td>Quick Add Sub Area in customer forms</td></tr>
+                            <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></td><td>Quick Add Company (Product form)</td></tr>
+                            <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd></td><td>Quick Add Dosage Form / Product Type (Product form)</td></tr>
+                            <tr><td><kbd>Alt</kbd>+<kbd>E</kbd></td><td>Record an expense (Expense list)</td></tr>
+                            <tr><td><kbd>Enter</kbd></td><td>Move to the next field in forms that support Enter navigation</td></tr>
+                            <tr><td><kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>Enter</kbd></td><td>Navigate and choose items in search suggestions</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="rounded-3 bg-light p-3">
+                    <h6 class="fw-bold mb-2"><i class="bi bi-headset me-2 text-primary"></i>Support</h6>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="tel:+919657847644" class="text-decoration-none"><i class="bi bi-telephone me-1"></i>96578 47644</a>
+                        <a href="mailto:farooqaziz1993@gmail.com" class="text-decoration-none"><i class="bi bi-envelope me-1"></i>farooqaziz1993@gmail.com</a>
+                        <span class="text-muted"><i class="bi bi-clock me-1"></i>9:00 AM–8:00 PM</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Got it</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("keydown", function(event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (document.querySelector(".modal.show")) return;
+
+        const helpModal = document.getElementById("needHelpModal");
+        if (!helpModal) return;
+        const salesUrl = helpModal.dataset.salesUrl;
+        const purchaseUrl = helpModal.dataset.purchaseUrl;
+
+        if (event.key === "F1" && salesUrl) {
+            event.preventDefault();
+            window.location.assign(salesUrl);
+        } else if (event.key === "F2" && purchaseUrl && !document.getElementById("invoiceForm") && !document.getElementById("entryForm")) {
+            event.preventDefault();
+            window.location.assign(purchaseUrl);
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", function() {
+        // Auto-close other accordion menus when any menu is opened (strict single-open accordion)
+        document.querySelectorAll('.sidebar .collapse').forEach(collapseEl => {
+            collapseEl.addEventListener('show.bs.collapse', function () {
+                document.querySelectorAll('.sidebar .collapse.show').forEach(other => {
+                    if (other !== collapseEl) {
+                        if (typeof bootstrap !== "undefined" && bootstrap.Collapse) {
+                            const bsCollapse = bootstrap.Collapse.getInstance(other) || new bootstrap.Collapse(other, { toggle: false });
+                            bsCollapse.hide();
+                        } else {
+                            other.classList.remove('show');
+                        }
+                    }
+                });
+            });
+        });
+        const navLinks = document.querySelectorAll(".sidebar .nav-link");
+        const currentPath = window.location.pathname;
+        let matched = false;
+
+        navLinks.forEach(link => {
+            const href = link.getAttribute("href");
+            if (href && href !== "#" && (currentPath === href || (href.length > 1 && currentPath.startsWith(href)))) {
+                link.classList.add("active");
+                matched = true;
+
+                const parentCollapse = link.closest(".collapse");
+                if (parentCollapse) {
+                    parentCollapse.classList.add("show");
+                    const parentToggle = document.querySelector(`.sidebar a[href="#${parentCollapse.id}"]`);
+                    if (parentToggle) {
+                        parentToggle.classList.add("active");
+                    }
+                }
+            }
+        });
+
+        if (!matched && (currentPath === "/" || currentPath === "/home/")) {
+            const dashLink = document.querySelector(".sidebar a[href='{% url 'home' %}']");
+            if (dashLink) {
+                dashLink.classList.add("active");
+            }
+        }
+    });
+</script>
+
 <style>
-    .sidebar {
-        transition: all 0.3s ease;
-    }
-    .nav-link {
-        color: #f0e6ff !important;
-        padding: 12px 16px;
-        border-radius: 8px;
-        margin: 3px 0;
-    }
-    .nav-link:hover {
-        background-color: rgba(255,255,255,0.15);
-        color: white !important;
-    }
-    .nav-link.active {
-        background-color: #5a32a3;
-        color: white !important;
+    .sidebar .nav-link {
+        color: rgba(255, 255, 255, 0.85) !important;
+        padding: 10px 14px;
+        border-radius: 10px;
+        transition: all 0.2s ease;
         font-weight: 500;
+        font-size: 0.92rem;
     }
-    .collapse .nav-link {
-        padding-left: 40px;
-        font-size: 0.95rem;
+    .sidebar .nav-link:hover {
+        background-color: rgba(20, 184, 166, 0.22);
+        color: #ffffff !important;
+        transform: translateX(3px);
+    }
+    .sidebar .nav-link.active {
+        background-color: rgba(20, 184, 166, 0.32);
+        color: #ffffff !important;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        border-left: 4px solid #5eead4;
+    }
+    .sidebar .collapse .nav-link {
+        padding-left: 16px;
+        font-size: 0.88rem;
     }
 </style>

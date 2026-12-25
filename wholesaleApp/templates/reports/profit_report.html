@@ -1,0 +1,900 @@
+{% extends 'includes/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<style>
+    .profit-pill-tab .nav-link {
+        color: #334155;
+        font-weight: 700;
+        font-size: 1rem;
+        border-radius: 50rem;
+        padding: 0.65rem 1.4rem;
+        transition: all 0.2s ease;
+        border: 1px solid #cbd5e1;
+        background-color: #ffffff;
+    }
+    .profit-pill-tab .nav-link:hover {
+        background-color: #f1f5f9;
+        color: #0f766e;
+    }
+    .profit-pill-tab .nav-link.active {
+        background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+        color: #ffffff !important;
+        border-color: #0f766e;
+        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.28);
+    }
+    .kpi-card {
+        border-radius: 16px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+    }
+    .quick-date-btn {
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 0.35rem 0.85rem;
+        border-radius: 20px;
+    }
+    .table-profit thead th {
+        font-size: 0.90rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        font-weight: 700;
+        background-color: #f8fafc;
+        color: #334155;
+        padding: 13px 14px;
+    }
+    .table-profit tbody td {
+        font-size: 1rem;
+        vertical-align: middle;
+        padding: 13px 14px;
+    }
+    .badge-margin-high {
+        background-color: #dcfce7;
+        color: #15803d;
+        border: 1px solid #bbf7d0;
+        font-size: 0.92rem;
+        padding: 0.35rem 0.65rem;
+    }
+    .badge-margin-mid {
+        background-color: #fef9c3;
+        color: #a16207;
+        border: 1px solid #fef08a;
+        font-size: 0.92rem;
+        padding: 0.35rem 0.65rem;
+    }
+    .badge-margin-low {
+        background-color: #fee2e2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        font-size: 0.92rem;
+        padding: 0.35rem 0.65rem;
+    }
+    .nested-item-table th {
+        font-size: 0.82rem;
+        background-color: #f1f5f9;
+    }
+    .nested-item-table td {
+        font-size: 0.90rem;
+    }
+    .statement-row {
+        padding: 12px 18px;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 1.05rem;
+    }
+    .statement-row:last-child {
+        border-bottom: none;
+    }
+</style>
+
+<!-- Top Title & Export Action Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
+            <span class="p-2 rounded-3 text-white" style="background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);">
+                <i class="bi bi-graph-up-arrow fs-4"></i>
+            </span>
+            Profit &amp; Loss Report (P&amp;L)
+        </h3>
+        <p class="text-muted mb-0 fs-6">Complete Gross &amp; Net Profit analysis with Operating Expenses across Date, Bill, Customer, Company, and P&amp;L statement.</p>
+    </div>
+    <div class="d-flex gap-2 d-print-none flex-wrap">
+        <a href="{% url 'report_profit_loss' %}?start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-dark rounded-pill px-3.5 py-2 shadow-sm fw-bold">
+            <i class="bi bi-file-earmark-spreadsheet-fill text-warning me-1"></i> Open Tally P&amp;L Account
+        </a>
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3.5 py-2 shadow-sm fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print Statement
+        </button>
+        <button type="button" class="btn btn-outline-danger rounded-pill px-3.5 py-2 shadow-sm fw-semibold" onclick="exportReportToPDF('profitReportExportArea', 'Profit_Loss_Report.pdf')">
+            <i class="bi bi-file-pdf me-1"></i> Export PDF
+        </button>
+        <button type="button" class="btn btn-outline-success rounded-pill px-3.5 py-2 shadow-sm fw-semibold" onclick="exportCurrentActiveTableCSV()">
+            <i class="bi bi-file-spreadsheet me-1"></i> Export CSV
+        </button>
+    </div>
+</div>
+
+<!-- Filters Panel -->
+<div class="card shadow-sm border-0 rounded-4 mb-4 d-print-none">
+    <div class="card-body p-4">
+        <form method="GET" id="profitFilterForm" class="row g-3 align-items-end">
+            <input type="hidden" name="tab" id="activeTabInput" value="{{ active_tab }}">
+            
+            <div class="col-lg-3 col-md-6">
+                <label class="form-label text-muted fw-bold mb-1">Start Date</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-event text-muted"></i></span>
+                    <input type="date" name="start_date" id="filterStartDate" class="form-control border-start-0 fs-6" value="{{ start_date }}" required>
+                </div>
+            </div>
+
+            <div class="col-lg-3 col-md-6">
+                <label class="form-label text-muted fw-bold mb-1">End Date</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-event text-muted"></i></span>
+                    <input type="date" name="end_date" id="filterEndDate" class="form-control border-start-0 fs-6" value="{{ end_date }}" required>
+                </div>
+            </div>
+
+            <div class="col-lg-2 col-md-6">
+                <label class="form-label text-muted fw-bold mb-1">Filter Customer</label>
+                <select name="customer" class="form-select fs-6">
+                    <option value="all" {% if selected_customer == 'all' %}selected{% endif %}>All Customers</option>
+                    {% for cust in customers %}
+                        <option value="{{ cust.id }}" {% if selected_customer == cust.id|stringformat:"s" %}selected{% endif %}>{{ cust.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-lg-2 col-md-6">
+                <label class="form-label text-muted fw-bold mb-1">Filter Company</label>
+                <select name="company" class="form-select fs-6">
+                    <option value="all" {% if selected_company == 'all' %}selected{% endif %}>All Companies</option>
+                    {% for comp in companies %}
+                        <option value="{{ comp.id }}" {% if selected_company == comp.id|stringformat:"s" %}selected{% endif %}>{{ comp.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-lg-2 col-md-12 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100 rounded-pill py-2.5 shadow-sm fw-bold fs-6" style="background-color: #0f766e; border-color: #0f766e;">
+                    <i class="bi bi-funnel-fill me-1"></i> Apply Filter
+                </button>
+                <a href="{% url 'report_profit' %}" class="btn btn-light rounded-pill px-3 py-2 border" title="Reset Filters">
+                    <i class="bi bi-arrow-counterclockwise fs-5"></i>
+                </a>
+            </div>
+
+            <!-- Quick Date Presets -->
+            <div class="col-12 pt-2 border-top d-flex flex-wrap align-items-center gap-2">
+                <span class="text-muted small fw-bold me-1"><i class="bi bi-clock-history"></i> Quick Presets:</span>
+                <button type="button" class="btn btn-outline-secondary quick-date-btn" onclick="applyDatePreset('today')">Today</button>
+                <button type="button" class="btn btn-outline-secondary quick-date-btn" onclick="applyDatePreset('yesterday')">Yesterday</button>
+                <button type="button" class="btn btn-outline-secondary quick-date-btn" onclick="applyDatePreset('this_month')">This Month</button>
+                <button type="button" class="btn btn-outline-secondary quick-date-btn" onclick="applyDatePreset('last_month')">Last Month</button>
+                <button type="button" class="btn btn-outline-secondary quick-date-btn" onclick="applyDatePreset('last_30_days')">Last 30 Days</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="profitReportExportArea">
+    <!-- Top KPI Summary Cards (Marg High Legibility) -->
+    <div class="row g-3 mb-4">
+        <!-- Total Sales Revenue Card -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card kpi-card shadow-sm border-0 bg-white p-3 h-100 border-start border-4 border-primary">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">Total Sales (Revenue)</span>
+                        <h3 class="fw-bold text-dark mb-0 mt-1 font-monospace fs-3">₹{{ overall_sales|floatformat:2 }}</h3>
+                        <span class="text-muted small fw-semibold">{{ overall_total_qty|floatformat:0 }} Packs ({{ overall_bills_count }} Bills)</span>
+                    </div>
+                    <div class="p-2.5 rounded-3 bg-primary bg-opacity-10 text-primary fs-4">
+                        <i class="bi bi-cash-stack"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gross Profit Card -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card kpi-card shadow-sm border-0 bg-white p-3 h-100 border-start border-4 {% if overall_profit >= 0 %}border-success{% else %}border-danger{% endif %}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">Trading Gross Profit</span>
+                        <h3 class="fw-bold {% if overall_profit >= 0 %}text-success{% else %}text-danger{% endif %} mb-0 mt-1 font-monospace fs-3">
+                            ₹{{ overall_profit|floatformat:2 }}
+                        </h3>
+                        <span class="badge {% if overall_profit >= 0 %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} mt-1 fw-bold">
+                            Gross Margin: {{ overall_margin|floatformat:2 }}%
+                        </span>
+                    </div>
+                    <div class="p-2.5 rounded-3 {% if overall_profit >= 0 %}bg-success bg-opacity-10 text-success{% else %}bg-danger bg-opacity-10 text-danger{% endif %} fs-4">
+                        <i class="bi bi-graph-up"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Operating Expenses Card -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card kpi-card shadow-sm border-0 bg-white p-3 h-100 border-start border-4 border-warning">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">Operating Expenses</span>
+                        <h3 class="fw-bold text-danger mb-0 mt-1 font-monospace fs-3">-₹{{ total_expenses|floatformat:2 }}</h3>
+                        <a href="{% url 'expense_list' %}?from_date={{ start_date }}&to_date={{ end_date }}" class="text-primary small text-decoration-none fw-semibold">
+                            View {{ period_expenses_list|length }} Expenses <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                    <div class="p-2.5 rounded-3 bg-warning bg-opacity-10 text-warning fs-4">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Net Profit (Shudh Nafa) Card -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card kpi-card shadow-sm border-0 p-3 h-100 text-white" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-white-50 small text-uppercase fw-bold">Net Profit (Shudh Nafa)</span>
+                        <h3 class="fw-bold text-white mb-0 mt-1 font-monospace fs-3">
+                            {% if net_profit < 0 %}-{% endif %}₹{{ net_profit|floatformat:2 }}
+                        </h3>
+                        <span class="badge bg-white text-dark mt-1 fw-bold fs-6">
+                            Net Margin: {{ net_margin|floatformat:2 }}%
+                        </span>
+                    </div>
+                    <div class="p-2.5 rounded-3 bg-white bg-opacity-20 text-white fs-4">
+                        <i class="bi bi-trophy-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multi-Tab Navigation for Profit & Margins Report -->
+    <div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white border-bottom p-3">
+            <ul class="nav profit-pill-tab gap-2 d-flex flex-wrap" id="profitTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'date' %}active{% endif %}" id="tab-date-btn" data-bs-toggle="pill" data-bs-target="#pane-date" type="button" role="tab" onclick="setTabParam('date')">
+                        <i class="bi bi-calendar3 me-1"></i> 📅 Date-wise Profit
+                        <span class="badge bg-light text-dark ms-1.5 border fs-6">{{ date_report|length }}</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'bill' %}active{% endif %}" id="tab-bill-btn" data-bs-toggle="pill" data-bs-target="#pane-bill" type="button" role="tab" onclick="setTabParam('bill')">
+                        <i class="bi bi-receipt me-1"></i> 🧾 Bill-wise Profit
+                        <span class="badge bg-light text-dark ms-1.5 border fs-6">{{ bill_report|length }}</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'customer' %}active{% endif %}" id="tab-customer-btn" data-bs-toggle="pill" data-bs-target="#pane-customer" type="button" role="tab" onclick="setTabParam('customer')">
+                        <i class="bi bi-people-fill me-1"></i> 👥 Customer-wise Profit
+                        <span class="badge bg-light text-dark ms-1.5 border fs-6">{{ customer_report|length }}</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'company' %}active{% endif %}" id="tab-company-btn" data-bs-toggle="pill" data-bs-target="#pane-company" type="button" role="tab" onclick="setTabParam('company')">
+                        <i class="bi bi-building me-1"></i> 🏢 Company-wise Profit
+                        <span class="badge bg-light text-dark ms-1.5 border fs-6">{{ company_report|length }}</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'pl' %}active{% endif %}" id="tab-pl-btn" data-bs-toggle="pill" data-bs-target="#pane-pl" type="button" role="tab" onclick="setTabParam('pl')">
+                        <i class="bi bi-calculator me-1"></i> 📊 Net Profit &amp; Loss (P&amp;L)
+                        <span class="badge bg-warning bg-opacity-25 text-dark ms-1.5 border fs-6">Statement</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="tab-content" id="profitTabsContent">
+                
+                <!-- 1. DATE-WISE PROFIT PANE -->
+                <div class="tab-pane fade {% if active_tab == 'date' %}show active{% endif %}" id="pane-date" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-profit" id="tableDateWise">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Date</th>
+                                    <th class="text-center">Total Bills</th>
+                                    <th class="text-center">Billed Qty</th>
+                                    <th class="text-center">Free Qty</th>
+                                    <th class="text-center">Total Packs</th>
+                                    <th class="text-end">Sales Value (₹)</th>
+                                    <th class="text-end">Purchase Cost (₹)</th>
+                                    <th class="text-end">Gross Profit (₹)</th>
+                                    <th class="text-end pe-4">Margin %</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in date_report %}
+                                    <tr>
+                                        <td class="ps-4 fw-bold text-dark">
+                                            <i class="bi bi-calendar-check text-muted me-1"></i> {{ row.date|date:"d M Y" }}
+                                            <span class="text-muted small fw-normal d-block">({{ row.date|date:"l" }})</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark border fs-6">{{ row.bills_count }} Bills</span>
+                                        </td>
+                                        <td class="text-center fw-semibold">{{ row.billed_qty|floatformat:0 }}</td>
+                                        <td class="text-center text-muted">{% if row.free_qty > 0 %}+{{ row.free_qty|floatformat:0 }}{% else %}-{% endif %}</td>
+                                        <td class="text-center fw-bold text-primary">{{ row.total_qty|floatformat:0 }}</td>
+                                        <td class="text-end font-monospace fw-semibold">₹{{ row.total_sales|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace text-secondary">₹{{ row.total_cost|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace fw-bold {% if row.total_profit >= 0 %}text-success{% else %}text-danger{% endif %} fs-6">
+                                            ₹{{ row.total_profit|floatformat:2 }}
+                                        </td>
+                                        <td class="text-end pe-4">
+                                            <span class="badge {% if row.margin_pct >= 15 %}badge-margin-high{% elif row.margin_pct >= 5 %}badge-margin-mid{% else %}badge-margin-low{% endif %} font-monospace">
+                                                {{ row.margin_pct|floatformat:2 }}%
+                                            </span>
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="9" class="text-center py-5 text-muted">
+                                            <i class="bi bi-calendar-x display-4 d-block mb-3 text-secondary"></i>
+                                            No sales transactions found for the selected date range.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% if date_report %}
+                            <tfoot class="table-light fw-bold">
+                                <tr class="border-top border-2 fs-6">
+                                    <td class="ps-4">TOTALS ({{ date_report|length }} Days)</td>
+                                    <td class="text-center">{{ overall_bills_count }} Bills</td>
+                                    <td class="text-center">{{ overall_billed_qty|floatformat:0 }}</td>
+                                    <td class="text-center">+{{ overall_free_qty|floatformat:0 }}</td>
+                                    <td class="text-center">{{ overall_total_qty|floatformat:0 }}</td>
+                                    <td class="text-end font-monospace">₹{{ overall_sales|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-secondary">₹{{ overall_cost|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-success fs-5">₹{{ overall_profit|floatformat:2 }}</td>
+                                    <td class="text-end pe-4 font-monospace fs-6">{{ overall_margin|floatformat:2 }}%</td>
+                                </tr>
+                            </tfoot>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 2. BILL-WISE PROFIT PANE -->
+                <div class="tab-pane fade {% if active_tab == 'bill' %}show active{% endif %}" id="pane-bill" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-profit" id="tableBillWise">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Invoice #</th>
+                                    <th>Date</th>
+                                    <th>Customer / Chemist Name</th>
+                                    <th class="text-center">Payment</th>
+                                    <th class="text-center">Items</th>
+                                    <th class="text-end">Sale Value (₹)</th>
+                                    <th class="text-end">Cost Value (₹)</th>
+                                    <th class="text-end">Profit (₹)</th>
+                                    <th class="text-center">Margin %</th>
+                                    <th class="text-center pe-4 d-print-none">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in bill_report %}
+                                    <tr>
+                                        <td class="ps-4 fw-bold font-monospace text-primary fs-6">
+                                            {{ row.invoice.invoice_number }}
+                                        </td>
+                                        <td>{{ row.invoice.invoice_date|date:"d M Y" }}</td>
+                                        <td>
+                                            {% if row.invoice.customer %}
+                                                <strong class="text-dark">{{ row.invoice.customer.name }}</strong>
+                                                <span class="text-muted small d-block">{{ row.invoice.customer.city|default:row.invoice.customer.area.city|default:"" }}</span>
+                                            {% else %}
+                                                <strong class="text-dark">{{ row.invoice.patient_name|default:"Retail Walk-in" }}</strong>
+                                                <span class="badge bg-light text-secondary border">Retail</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge {% if row.invoice.payment_type == 'Cash' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-info-subtle text-info border border-info-subtle{% endif %}">
+                                                {{ row.invoice.payment_type }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark border fs-6">{{ row.items_count }} items</span>
+                                        </td>
+                                        <td class="text-end font-monospace fw-semibold">₹{{ row.total_sales|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace text-secondary">₹{{ row.total_cost|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace fw-bold {% if row.total_profit >= 0 %}text-success{% else %}text-danger{% endif %} fs-6">
+                                            ₹{{ row.total_profit|floatformat:2 }}
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge {% if row.margin_pct >= 15 %}badge-margin-high{% elif row.margin_pct >= 5 %}badge-margin-mid{% else %}badge-margin-low{% endif %} font-monospace">
+                                                {{ row.margin_pct|floatformat:2 }}%
+                                            </span>
+                                        </td>
+                                        <td class="text-center pe-4 d-print-none">
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold" data-bs-toggle="collapse" data-bs-target="#bill-breakdown-{{ forloop.counter }}" aria-expanded="false" title="View Item Profit Breakdown">
+                                                <i class="bi bi-chevron-down"></i> Items
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <!-- Collapsible Item Breakdown Row -->
+                                    <tr class="collapse bg-light d-print-table-row" id="bill-breakdown-{{ forloop.counter }}">
+                                        <td colspan="10" class="p-3 bg-light">
+                                            <div class="card border rounded-3 p-2 bg-white shadow-sm">
+                                                <h6 class="fw-bold mb-2 text-dark px-2 pt-1 fs-6">
+                                                    <i class="bi bi-box-seam me-1 text-primary"></i> Invoice Items Profit Breakdown ({{ row.invoice.invoice_number }})
+                                                </h6>
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered align-middle mb-0 nested-item-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Product Brand Name</th>
+                                                                <th>Batch No</th>
+                                                                <th>Expiry</th>
+                                                                <th class="text-center">Billed Qty</th>
+                                                                <th class="text-center">Free Qty</th>
+                                                                <th class="text-end">Cost Rate</th>
+                                                                <th class="text-end">Sale Rate</th>
+                                                                <th class="text-end">Disc %</th>
+                                                                <th class="text-end">Taxable Sale (₹)</th>
+                                                                <th class="text-end">Cost Value (₹)</th>
+                                                                <th class="text-end">Item Profit (₹)</th>
+                                                                <th class="text-end">Margin %</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% for itm in row.items %}
+                                                                <tr>
+                                                                    <td class="fw-bold">{{ itm.product_name }}</td>
+                                                                    <td><code>{{ itm.batch_number }}</code></td>
+                                                                    <td>{{ itm.expiry_date|date:"m/y"|default:"-" }}</td>
+                                                                    <td class="text-center fw-semibold">{{ itm.billed_qty|floatformat:0 }}</td>
+                                                                    <td class="text-center">{% if itm.free_qty > 0 %}+{{ itm.free_qty|floatformat:0 }}{% else %}-{% endif %}</td>
+                                                                    <td class="text-end font-monospace">₹{{ itm.purchase_rate|floatformat:2 }}</td>
+                                                                    <td class="text-end font-monospace">₹{{ itm.sale_rate|floatformat:2 }}</td>
+                                                                    <td class="text-end">{{ itm.discount_pct|floatformat:1 }}%</td>
+                                                                    <td class="text-end font-monospace fw-semibold">₹{{ itm.sale_val|floatformat:2 }}</td>
+                                                                    <td class="text-end font-monospace text-secondary">₹{{ itm.cost_val|floatformat:2 }}</td>
+                                                                    <td class="text-end font-monospace fw-bold {% if itm.profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                                                        ₹{{ itm.profit|floatformat:2 }}
+                                                                    </td>
+                                                                    <td class="text-end font-monospace">
+                                                                        <span class="badge {% if itm.margin_pct >= 15 %}badge-margin-high{% elif itm.margin_pct >= 5 %}badge-margin-mid{% else %}badge-margin-low{% endif %}">
+                                                                            {{ itm.margin_pct|floatformat:2 }}%
+                                                                        </span>
+                                                                    </td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="10" class="text-center py-5 text-muted">
+                                            <i class="bi bi-receipt-cutoff display-4 d-block mb-3 text-secondary"></i>
+                                            No bill transactions recorded in this range.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% if bill_report %}
+                            <tfoot class="table-light fw-bold">
+                                <tr class="border-top border-2 fs-6">
+                                    <td class="ps-4" colspan="4">TOTALS ({{ bill_report|length }} Bills)</td>
+                                    <td class="text-center">{{ total_line_items }} items</td>
+                                    <td class="text-end font-monospace">₹{{ overall_sales|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-secondary">₹{{ overall_cost|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-success fs-5">₹{{ overall_profit|floatformat:2 }}</td>
+                                    <td class="text-center font-monospace">{{ overall_margin|floatformat:2 }}%</td>
+                                    <td class="d-print-none"></td>
+                                </tr>
+                            </tfoot>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3. CUSTOMER-WISE PROFIT PANE -->
+                <div class="tab-pane fade {% if active_tab == 'customer' %}show active{% endif %}" id="pane-customer" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-profit" id="tableCustomerWise">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Chemist / Customer Name</th>
+                                    <th>City / Area</th>
+                                    <th class="text-center">Bills Count</th>
+                                    <th class="text-center">Total Packs</th>
+                                    <th class="text-end">Total Sales (₹)</th>
+                                    <th class="text-end">Total Cost (₹)</th>
+                                    <th class="text-end">Gross Profit (₹)</th>
+                                    <th class="text-end">Margin %</th>
+                                    <th class="text-end pe-4">Profit Share %</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in customer_report %}
+                                    <tr>
+                                        <td class="ps-4">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i class="bi bi-shop text-primary fs-5"></i>
+                                                <strong class="text-dark fs-6">{{ row.customer_name }}</strong>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="text-muted">{{ row.city|default:row.area|default:"-" }}</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark border fs-6">{{ row.bills_count }} Bills</span>
+                                        </td>
+                                        <td class="text-center fw-bold text-primary">{{ row.total_qty|floatformat:0 }}</td>
+                                        <td class="text-end font-monospace fw-semibold">₹{{ row.total_sales|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace text-secondary">₹{{ row.total_cost|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace fw-bold {% if row.total_profit >= 0 %}text-success{% else %}text-danger{% endif %} fs-6">
+                                            ₹{{ row.total_profit|floatformat:2 }}
+                                        </td>
+                                        <td class="text-end">
+                                            <span class="badge {% if row.margin_pct >= 15 %}badge-margin-high{% elif row.margin_pct >= 5 %}badge-margin-mid{% else %}badge-margin-low{% endif %} font-monospace">
+                                                {{ row.margin_pct|floatformat:2 }}%
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4">
+                                            <div class="d-flex align-items-center justify-content-end gap-2">
+                                                <span class="font-monospace fw-bold">{{ row.profit_share|floatformat:1 }}%</span>
+                                                <div class="progress flex-grow-1" style="height: 8px; max-width: 60px;">
+                                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ row.profit_share|floatformat:0 }}%;"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="9" class="text-center py-5 text-muted">
+                                            <i class="bi bi-people display-4 d-block mb-3 text-secondary"></i>
+                                            No customer sales data available for this selection.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% if customer_report %}
+                            <tfoot class="table-light fw-bold">
+                                <tr class="border-top border-2 fs-6">
+                                    <td class="ps-4" colspan="2">TOTALS ({{ customer_report|length }} Customers)</td>
+                                    <td class="text-center">{{ overall_bills_count }} Bills</td>
+                                    <td class="text-center">{{ overall_total_qty|floatformat:0 }}</td>
+                                    <td class="text-end font-monospace">₹{{ overall_sales|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-secondary">₹{{ overall_cost|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-success fs-5">₹{{ overall_profit|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace">{{ overall_margin|floatformat:2 }}%</td>
+                                    <td class="text-end pe-4 font-monospace">100.0%</td>
+                                </tr>
+                            </tfoot>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 4. COMPANY-WISE PROFIT PANE -->
+                <div class="tab-pane fade {% if active_tab == 'company' %}show active{% endif %}" id="pane-company" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-profit" id="tableCompanyWise">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Pharma Company / Manufacturer</th>
+                                    <th class="text-center">Products Sold</th>
+                                    <th class="text-center">Bills Count</th>
+                                    <th class="text-center">Billed Qty</th>
+                                    <th class="text-center">Free Qty</th>
+                                    <th class="text-center">Total Packs</th>
+                                    <th class="text-end">Total Sales (₹)</th>
+                                    <th class="text-end">Total Cost (₹)</th>
+                                    <th class="text-end">Gross Profit (₹)</th>
+                                    <th class="text-end">Margin %</th>
+                                    <th class="text-end pe-4">Profit Share %</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in company_report %}
+                                    <tr>
+                                        <td class="ps-4">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i class="bi bi-building text-info fs-5"></i>
+                                                <strong class="text-dark fs-6">{{ row.company_name }}</strong>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark border fs-6">{{ row.products_count }} Prods</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark border fs-6">{{ row.bills_count }} Bills</span>
+                                        </td>
+                                        <td class="text-center fw-semibold">{{ row.billed_qty|floatformat:0 }}</td>
+                                        <td class="text-center text-muted">{% if row.free_qty > 0 %}+{{ row.free_qty|floatformat:0 }}{% else %}-{% endif %}</td>
+                                        <td class="text-center fw-bold text-primary">{{ row.total_qty|floatformat:0 }}</td>
+                                        <td class="text-end font-monospace fw-semibold">₹{{ row.total_sales|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace text-secondary">₹{{ row.total_cost|floatformat:2 }}</td>
+                                        <td class="text-end font-monospace fw-bold {% if row.total_profit >= 0 %}text-success{% else %}text-danger{% endif %} fs-6">
+                                            ₹{{ row.total_profit|floatformat:2 }}
+                                        </td>
+                                        <td class="text-end">
+                                            <span class="badge {% if row.margin_pct >= 15 %}badge-margin-high{% elif row.margin_pct >= 5 %}badge-margin-mid{% else %}badge-margin-low{% endif %} font-monospace">
+                                                {{ row.margin_pct|floatformat:2 }}%
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4">
+                                            <div class="d-flex align-items-center justify-content-end gap-2">
+                                                <span class="font-monospace fw-bold">{{ row.profit_share|floatformat:1 }}%</span>
+                                                <div class="progress flex-grow-1" style="height: 8px; max-width: 60px;">
+                                                    <div class="progress-bar bg-info" role="progressbar" style="width: {{ row.profit_share|floatformat:0 }}%;"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="11" class="text-center py-5 text-muted">
+                                            <i class="bi bi-building-x display-4 d-block mb-3 text-secondary"></i>
+                                            No company sales data available in this range.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% if company_report %}
+                            <tfoot class="table-light fw-bold">
+                                <tr class="border-top border-2 fs-6">
+                                    <td class="ps-4" colspan="2">TOTALS ({{ company_report|length }} Companies)</td>
+                                    <td class="text-center">{{ overall_bills_count }} Bills</td>
+                                    <td class="text-center">{{ overall_billed_qty|floatformat:0 }}</td>
+                                    <td class="text-center">+{{ overall_free_qty|floatformat:0 }}</td>
+                                    <td class="text-center">{{ overall_total_qty|floatformat:0 }}</td>
+                                    <td class="text-end font-monospace">₹{{ overall_sales|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-secondary">₹{{ overall_cost|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace text-success fs-5">₹{{ overall_profit|floatformat:2 }}</td>
+                                    <td class="text-end font-monospace">{{ overall_margin|floatformat:2 }}%</td>
+                                    <td class="text-end pe-4 font-monospace">100.0%</td>
+                                </tr>
+                            </tfoot>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 5. NET PROFIT & LOSS (P&L) STATEMENT PANE -->
+                <div class="tab-pane fade {% if active_tab == 'pl' %}show active{% endif %}" id="pane-pl" role="tabpanel">
+                    <div class="p-4 bg-white" id="tablePLStatement">
+                        
+                        <!-- P&L Trading Statement Card -->
+                        <div class="row g-4 mb-4">
+                            <div class="col-lg-7">
+                                <div class="card border rounded-4 shadow-sm overflow-hidden h-100">
+                                    <div class="card-header bg-light py-3 px-4 border-bottom">
+                                        <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-file-earmark-spreadsheet text-primary me-2"></i>Trading &amp; Profit &amp; Loss Statement</h5>
+                                        <small class="text-muted">Period: {{ start_date }} to {{ end_date }}</small>
+                                    </div>
+                                    <div class="card-body p-0">
+                                        <!-- Revenue -->
+                                        <div class="statement-row d-flex justify-content-between align-items-center bg-light bg-opacity-50">
+                                            <div>
+                                                <strong class="text-dark">Gross Taxable Sales Revenue</strong>
+                                                <small class="text-muted d-block">{{ overall_bills_count }} Sales Invoices ({{ overall_total_qty|floatformat:0 }} Packs)</small>
+                                            </div>
+                                            <span class="font-monospace fw-bold fs-5 text-dark">₹{{ overall_sales|floatformat:2 }}</span>
+                                        </div>
+
+                                        <!-- Less: Purchase Cost (COGS) -->
+                                        <div class="statement-row d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <span class="text-danger fw-semibold"><i class="bi bi-dash-circle me-1"></i> Less: Cost of Goods Sold (Purchase Cost)</span>
+                                                <small class="text-muted d-block">Cost of medicines sold (including free scheme units)</small>
+                                            </div>
+                                            <span class="font-monospace fw-bold text-danger fs-5">-₹{{ overall_cost|floatformat:2 }}</span>
+                                        </div>
+
+                                        <!-- = Gross Profit -->
+                                        <div class="statement-row d-flex justify-content-between align-items-center bg-success bg-opacity-10 border-top border-bottom border-success-subtle">
+                                            <div>
+                                                <strong class="text-success fs-5"><i class="bi bi-check2-circle me-1"></i> GROSS TRADING PROFIT</strong>
+                                                <small class="text-muted d-block">Gross Margin: {{ overall_margin|floatformat:2 }}%</small>
+                                            </div>
+                                            <span class="font-monospace fw-bold fs-4 text-success">₹{{ overall_profit|floatformat:2 }}</span>
+                                        </div>
+
+                                        <!-- Less: Operating Expenses -->
+                                        <div class="statement-row d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <span class="text-danger fw-semibold"><i class="bi bi-dash-circle me-1"></i> Less: Total Operating &amp; Daily Expenses</span>
+                                                <small class="text-muted d-block">Shop rent, salaries, power bills, tea, transport, etc.</small>
+                                            </div>
+                                            <span class="font-monospace fw-bold text-danger fs-5">-₹{{ total_expenses|floatformat:2 }}</span>
+                                        </div>
+
+                                        <!-- = NET PROFIT -->
+                                        <div class="statement-row d-flex justify-content-between align-items-center {% if net_profit >= 0 %}bg-primary bg-opacity-10 border-top border-2 border-primary{% else %}bg-danger bg-opacity-10 border-top border-2 border-danger{% endif %} p-3">
+                                            <div>
+                                                <strong class="{% if net_profit >= 0 %}text-primary{% else %}text-danger{% endif %} fs-4">
+                                                    <i class="bi bi-trophy me-1"></i> NET PROFIT (SHUDH NAFA)
+                                                </strong>
+                                                <small class="text-muted d-block fw-bold">Net Profit Margin: {{ net_margin|floatformat:2 }}%</small>
+                                            </div>
+                                            <span class="font-monospace fw-bold fs-3 {% if net_profit >= 0 %}text-primary{% else %}text-danger{% endif %}">
+                                                ₹{{ net_profit|floatformat:2 }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Operating Expenses by Head Breakdown -->
+                            <div class="col-lg-5">
+                                <div class="card border rounded-4 shadow-sm overflow-hidden h-100">
+                                    <div class="card-header bg-light py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+                                        <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-pie-chart text-warning me-2"></i>Expenses by Head</h5>
+                                        <a href="{% url 'expense_list' %}?from_date={{ start_date }}&to_date={{ end_date }}" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold">
+                                            <i class="bi bi-plus-lg"></i> Manage
+                                        </a>
+                                    </div>
+                                    <div class="card-body p-0">
+                                        <table class="table table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-4">Expense Head</th>
+                                                    <th class="text-end pe-4">Amount (₹)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for cat in expenses_by_cat %}
+                                                    <tr>
+                                                        <td class="ps-4">
+                                                            <strong class="text-dark">{{ cat.category__name }}</strong>
+                                                        </td>
+                                                        <td class="text-end pe-4 font-monospace fw-bold text-danger">
+                                                            ₹{{ cat.cat_total|floatformat:2 }}
+                                                        </td>
+                                                    </tr>
+                                                {% empty %}
+                                                    <tr>
+                                                        <td colspan="2" class="text-center py-4 text-muted">
+                                                            No operating expenses recorded for this period.
+                                                            <div class="mt-2">
+                                                                <a href="{% url 'expense_list' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                                                    + Record Shop Expense
+                                                                </a>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                            {% if expenses_by_cat %}
+                                            <tfoot class="table-light fw-bold">
+                                                <tr>
+                                                    <td class="ps-4">TOTAL EXPENSES</td>
+                                                    <td class="text-end pe-4 font-monospace text-danger fs-6">₹{{ total_expenses|floatformat:2 }}</td>
+                                                </tr>
+                                            </tfoot>
+                                            {% endif %}
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function setTabParam(tabName) {
+        const input = document.getElementById('activeTabInput');
+        if (input) {
+            input.value = tabName;
+        }
+        const url = new URL(window.location);
+        url.searchParams.set('tab', tabName);
+        window.history.replaceState({}, '', url);
+    }
+
+    function applyDatePreset(preset) {
+        const now = new Date();
+        const startInput = document.getElementById('filterStartDate');
+        const endInput = document.getElementById('filterEndDate');
+        
+        function formatDate(d) {
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        let startDate = new Date();
+        let endDate = new Date();
+
+        if (preset === 'today') {
+            startDate = new Date();
+            endDate = new Date();
+        } else if (preset === 'yesterday') {
+            startDate.setDate(now.getDate() - 1);
+            endDate.setDate(now.getDate() - 1);
+        } else if (preset === 'this_month') {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date();
+        } else if (preset === 'last_month') {
+            startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            endDate = new Date(now.getFullYear(), now.getMonth(), 0);
+        } else if (preset === 'last_30_days') {
+            startDate.setDate(now.getDate() - 30);
+            endDate = new Date();
+        }
+
+        startInput.value = formatDate(startDate);
+        endInput.value = formatDate(endDate);
+        document.getElementById('profitFilterForm').submit();
+    }
+
+    function exportCurrentActiveTableCSV() {
+        const activeTab = document.getElementById('activeTabInput').value || 'date';
+        let tableId = 'tableDateWise';
+        let fileName = 'Profit_Report_DateWise.csv';
+
+        if (activeTab === 'bill') {
+            tableId = 'tableBillWise';
+            fileName = 'Profit_Report_BillWise.csv';
+        } else if (activeTab === 'customer') {
+            tableId = 'tableCustomerWise';
+            fileName = 'Profit_Report_CustomerWise.csv';
+        } else if (activeTab === 'company') {
+            tableId = 'tableCompanyWise';
+            fileName = 'Profit_Report_CompanyWise.csv';
+        } else if (activeTab === 'pl') {
+            tableId = 'tablePLStatement';
+            fileName = 'Profit_Loss_Statement.csv';
+        }
+
+        const table = document.getElementById(tableId);
+        if (!table) return;
+
+        let csv = [];
+        const rows = table.querySelectorAll('tr, .statement-row');
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i].classList.contains('collapse')) continue;
+            
+            let row = [], cols = rows[i].querySelectorAll('td, th, span, strong');
+            for (let j = 0; j < cols.length; j++) {
+                if (cols[j].classList.contains('d-print-none') && cols[j].querySelector('button')) continue;
+                let text = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/\s+/g, ' ').trim();
+                text = text.replace(/"/g, '""');
+                if (text) {
+                    row.push('"' + text + '"');
+                }
+            }
+            if (row.length > 0) {
+                csv.push(row.join(','));
+            }
+        }
+
+        const csvFile = new Blob([csv.join('\n')], { type: 'text/csv' });
+        const downloadLink = document.createElement('a');
+        downloadLink.download = fileName;
+        downloadLink.href = window.URL.createObjectURL(csvFile);
+        downloadLink.style.display = 'none';
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends 'includes/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 rounded-4 max-width-600 mx-auto">
+    <div class="card-header bg-white py-3 border-bottom-0">
+        <h5 class="mb-0 text-primary fw-bold">
+            <i class="bi bi-person-fill-gear"></i> {{ page_title }}
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-bold">Username <span class="text-danger">*</span></label>
+                <input type="text" name="username" class="form-control" value="{{ target_user.username|default:'' }}" placeholder="e.g. ramesh_billing" required {% if target_user %}readonly{% endif %}>
+                {% if target_user %}
+                <div class="form-text text-warning">Username cannot be changed after creation.</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-bold">Email Address</label>
+                <input type="email" name="email" class="form-control" value="{{ target_user.email|default:'' }}" placeholder="e.g. ramesh@gmail.com">
+            </div>
+
+            {% if not target_user %}
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-bold">Password <span class="text-danger">*</span></label>
+                <input type="password" name="password" class="form-control" placeholder="Enter secure password" required>
+            </div>
+            {% endif %}
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Designated Role <span class="text-danger">*</span></label>
+                    <select name="role" class="form-select" required>
+                        {% for r_code, r_label in role_choices %}
+                            <option value="{{ r_code }}" {% if profile.role == r_code %}selected{% endif %}>{{ r_label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted small fw-bold">Mobile Number</label>
+                    <input type="text" name="mobile" class="form-control" value="{{ profile.mobile|default:'' }}" placeholder="10-digit mobile">
+                </div>
+            </div>
+
+            {% if current_tenant %}
+            <div class="mb-4">
+                <label class="form-label text-muted small fw-bold">Associated Tenant Firm</label>
+                <input type="text" class="form-control bg-light" value="{{ current_tenant.company_name }} ({{ current_tenant.name }})" readonly disabled>
+            </div>
+            {% endif %}
+
+            {% if target_user %}
+            <div class="form-check mb-4 bg-light p-3 rounded-3 border">
+                <input class="form-check-input ms-0 me-2" type="checkbox" name="reset_role_perms" value="1" id="chkReset">
+                <label class="form-check-label text-dark fw-semibold small" for="chkReset">
+                    🔄 Reset user permissions to newly selected Role Defaults
+                </label>
+            </div>
+            {% endif %}
+
+            <div class="d-flex gap-2 justify-content-end">
+                <button type="submit" class="btn btn-success px-4 rounded-pill">Save User Details</button>
+                <a href="{% url 'user_list' %}" class="btn btn-secondary px-4 rounded-pill">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,437 @@
+
+
+
+HOW THIS LIST IS ARRANGED
+------------------------------
+Part 1: How your business is set up in KhataOne
+Part 2: Core ERP features
+Part 3: Special features for your pharmacy group
+Part 4: The order in which you get them
+Part 5: Good to know
+
+
+==============================
+PART 1: YOUR BUSINESS IN KHATAONE
+==============================
+
+- One software for both agencies and all medical stores.
+- One owner login shows everything: every agency, every store, every bill.
+- Agency staff see only their own agency. Store staff see only their own store.
+- Each agency and store keeps its own GST number, its own accounts and its own GST returns. Stores that share one GST number are handled too.
+- Agency B can buy from Agency A. A store can buy from Agency A, from Agency B or from outside suppliers.
+- A bill from an agency to a store automatically becomes that store's purchase bill. No one types it twice.
+- Store counters can keep billing without internet for days. Everything goes up to the server when the internet comes back.
+- Screens are available in English, Hindi and Gujarati.
+- Unlimited user logins.
+
+
+==============================
+PART 2: CORE ERP FEATURES
+==============================
+
+
+2.1 SALES
+------------------------------
+- Quotation: send a price offer to a customer.
+- Sales order: note down what a customer has ordered.
+- Delivery note (challan): send goods before the bill is made.
+- Sales bill (invoice): GST is worked out automatically. CGST + SGST inside Gujarat, IGST outside Gujarat.
+- Credit note: for goods a customer returns, or to reduce a bill amount.
+- Credit limit: billing stops when a customer crosses their limit. Only a person with permission can allow it.
+- Payment terms: for example "30 days credit" sets the due date on every bill.
+- Price lists: different rates for different customers. Example: one rate for stores, another for hospitals.
+
+
+2.2 PURCHASE
+------------------------------
+- Purchase order: order goods from a supplier.
+- Goods receipt: record the goods that actually arrived.
+- Purchase bill: enter the supplier's bill with GST.
+- Return note and debit note: send goods back to a supplier and reduce what you owe them.
+
+
+2.3 STOCK
+------------------------------
+- Current stock of every item, in every godown.
+- Full history of every item: each stock in and stock out.
+- Batch tracking: batch number, manufacturing date and expiry date.
+- Many godowns in one place. Example: Main Godown, and a separate Expiry & Damage godown.
+- Stock transfer between godowns.
+- Stock adjustment: increase or reduce stock for damage, loss or extra stock found.
+- Physical stock count: count the shelves, compare with the system and correct the difference.
+- Reorder list: items that have gone below minimum stock, with a suggested order quantity.
+- Rack (bin) location: note which rack or shelf an item is kept on.
+- Serial numbers: for items like BP machines or glucometers.
+- Bill of materials and assembly: make one item from other items. (Kits in Part 3 use this.)
+- Stock dashboard.
+
+
+2.4 ACCOUNTS
+------------------------------
+- Ledger accounts, and a ledger for every customer and supplier.
+- Receipts (money in) and payments (money out), adjusted bill by bill.
+- Payment run: pay the due bills of many suppliers in one go.
+- Expense vouchers: rent, electricity, salary and other expenses.
+- Journal entries and contra entries (cash to bank, bank to bank).
+- Repeating journals: entries that repeat every month, like rent.
+- Adjustments to what customers owe you and what you owe suppliers.
+- Approvals: one person enters journals, payments and adjustments, and another approves them.
+- Post-dated cheque (PDC) register.
+- TDS receivable tracking.
+- Bank reconciliation: upload the bank statement and the system matches it with your entries. You can save rules for repeated entries.
+- Collections list: who owes you money, with an email reminder.
+- Opening balances, financial years and year-end closing.
+- Cost centres: see expenses by department or activity.
+- Reports: Trial Balance, Profit & Loss, Balance Sheet, customer ageing (how old each due is) and customer statement.
+- Finance dashboard: sales, expenses, profit, cash, bank and dues at a glance.
+
+
+2.5 GST
+------------------------------
+- GSTR-1 and GSTR-3B reports.
+- GSTR-1 file download for the GST portal.
+- Tax rate and HSN code lists.
+
+
+2.6 MASTERS AND SETTINGS
+------------------------------
+- Companies, branches and godowns.
+- Items: units, categories and your own extra fields, including dropdown fields.
+- Customers and suppliers.
+- Bill numbering of your choice. Example: INV/26-27/0001.
+- Print formats for bills and other documents.
+- Import from Excel/CSV: items, categories, customers and suppliers.
+
+
+2.7 USERS AND SAFETY
+------------------------------
+- Roles and permissions: decide what each person can see and do. Example: billing staff cannot delete bills or see profit.
+- Deleted records are never wiped out. They are hidden, and can still be traced.
+
+
+==============================
+PART 3: SPECIAL FEATURES FOR YOUR PHARMACY GROUP
+==============================
+
+Some small details will be finalised with you while we build each feature.
+
+
+3.1 AGENCY AND STORE NETWORK
+------------------------------
+- Set up each agency and store once: GST number, drug licences, godowns, cash and bank accounts.
+- Choose which agency supplies which store, on one screen.
+- The system picks the right document by itself:
+  - different GST numbers: a proper GST bill
+  - same GST number: a stock transfer with a delivery challan (no GST)
+- Drug licence records (20B, 21B and others) for agencies, stores and customers, with reminders before they expire.
+
+
+3.2 WHO SEES WHAT
+------------------------------
+- The owner sees everything.
+- Agency staff see their agency, plus any stores given to them.
+- Store staff see only their own store.
+- A selector at the top lets you switch between one store, one agency or "All".
+- Switch features on or off for each store. Examples:
+  - Store 5 may buy from outside suppliers, Store 6 may not.
+  - A store may or may not give credit to customers.
+  - Choose which reports a store can open.
+- Hide purchase rate, cost and margin from store staff. They stay hidden everywhere: screens, reports, Excel exports, prints and the counter app.
+- One "Store access" screen shows all stores and their settings. You can copy the settings of one store to another.
+
+
+3.3 MEDICINE MASTER
+------------------------------
+- Pack sizes for each medicine. Buy in strips or boxes, sell a full strip or loose tablets.
+  Example: 1 strip = 10 tablets for one medicine and 15 tablets for another. Loose sales are counted exactly.
+- Company (manufacturer) list and salt (composition) list.
+- Schedule (H, H1, X, narcotic), prescription needed or not, storage (normal, cool, cold chain).
+- Search by name, salt, item code or barcode.
+- Substitutes: search a salt like "Paracetamol 650" and see every brand with the same salt and strength.
+- Category, plus your own dropdown fields. Example: "Fast / Slow mover" or "Division". Add a new dropdown option right from the item screen, and filter items by these fields.
+- Import your medicine list from Excel, with pack, salt, company, schedule, HSN and GST.
+- Ready setup: medicine units (TAB, STRIP, BOX, ML, VIAL and more), common medicine HSN codes, and "Store Manager" and "Store Cashier" roles.
+
+
+3.4 BATCH, EXPIRY AND MRP
+------------------------------
+- Every bill line carries its batch, expiry and MRP.
+- The same batch details travel from the agency to the store automatically. No re-typing.
+- The batch that expires first is picked first. If that batch is short, the line moves on to the next batch.
+- Expired batches cannot be sold or transferred.
+- Warning when you buy stock with a short shelf life. Example: less than 6 months left. You set the limit.
+- Expiry report: expired and near-expiry stock (for example within 30, 60 or 90 days) for every store, valued at cost and at MRP.
+- Expiry clearance: select expired batches and write them off in one go, with approval. This only reduces stock, and the loss goes to an "Expiry & Breakage Loss" account. Nothing is sent back to anyone.
+- Write-off reasons: expired, damaged, breakage, lost.
+
+
+3.5 PRICING
+------------------------------
+- Retail bills at MRP, with GST included in the price. Wholesale bills with GST added on top.
+- Selling above MRP is blocked.
+- Free quantity on purchase. Example: 10 + 1 free. Free goods lower your real cost, and GST applies only to the paid quantity.
+- MRP, PTR and PTS are kept for each batch.
+- The agency-to-store rate can be PTR, purchase rate or a price list. Each agency can choose its own.
+- Retail bills show "You saved Rs. X".
+- Bill total rounded off to the nearest rupee.
+
+
+3.6 SUPPLIER BILL IMPORT FROM EXCEL
+------------------------------
+- Upload a supplier's Excel bill. Match the columns once and save it as that supplier's format. The next time, it is automatic.
+- The system matches the supplier's item names to your items and remembers your choice.
+- Checks before saving: wrong GST rate, missing or past expiry, MRP lower than the rate, totals not matching, and the same bill number entered twice.
+- Example: a 500-line supplier bill comes in without typing a single line.
+- Opening stock import for go-live: item, batch, expiry, MRP, quantity and cost.
+
+
+3.7 AGENCY-TO-STORE BILLS AND RETURNS
+------------------------------
+- The agency makes a bill to a store, and it appears in the store's "Incoming" list.
+- The store checks it and clicks accept. It becomes the store's purchase bill and stock, with the same batches, rates and GST.
+- While accepting, the store can mark items that are short or damaged. A draft return or claim is made automatically, for review.
+- A store's return to an agency appears in that agency's "Returns" list. When the agency accepts, its credit note is made automatically.
+- Returns go back to the right agency automatically: the one that supplied that batch.
+- Agency B buying from and returning to Agency A works the same way.
+- Badges in the menu show how many bills and returns are waiting.
+- Matching report: what the agency says a store owes, against what the store says it owes the agency, with the bills behind any difference.
+
+
+3.8 STORE ORDERS TO AGENCY (INDENT)
+------------------------------
+- A store sends its list of required items to an agency. The list can start from the reorder list.
+- The store can see the agency's stock while ordering, if you allow it.
+- The agency turns the order into a bill in 2 clicks. The earliest-expiry batches are filled in automatically.
+- Minimum and maximum stock levels for each item at each store.
+
+
+3.9 BREAKAGE AND EXPIRY RETURNS
+------------------------------
+A separate return type just for breakage and expiry.
+- Store to agency: the store picks the expired or broken batches. The agency gets a pop-up and a badge, then approves or rejects.
+- Agency B to Agency A: works the same way.
+- Agency to company or outside supplier: return the goods from the Expiry & Damage godown to the original supplier.
+- Claims screen: all open claims for each supplier, and how long each has been pending.
+- When the supplier sends a credit note, record it against the claim. If the supplier pays less than the claim, the difference goes to the loss account.
+- Claim basis: full rate, PTR, a % of the value, or replacement goods.
+- GST time limit is handled: GST on an older return can be reversed only up to 30 November after that financial year ends. Lines older than that are made without GST automatically.
+- Stores can also return directly to their own suppliers, even from the counter app without internet.
+
+
+3.10 KITS
+------------------------------
+- Make a kit from other items.
+  Example: Travel Kit = 1 strip of headache tablets + 10 fever tablets + 1 pack of band-aids.
+- The kit has its own name, barcode, MRP, rate and GST.
+- Selling a kit reduces the stock of every item inside it. Returning the kit puts them back.
+- Shows how many kits you can make from current stock.
+- The bill shows the kit as one line. The print can also list what is inside.
+
+
+3.11 STORE COUNTER BILLING (WORKS WITHOUT INTERNET)
+------------------------------
+A separate, fast billing screen for store counters.
+- Works fully without internet for days. It sends everything up when the internet comes back.
+- Made for the keyboard. Example: F2 to search, F10 to save and print. Barcode scanning is supported.
+- Strip or loose tablet, with one key.
+- Batch is picked automatically. Near-expiry warning. Expired stock is never shown.
+- Discount up to a limit set for each role. Above that, a manager must allow it.
+- Patient name, doctor name and doctor's registration number.
+- H1 and X items cannot be billed without prescription details. The H1 register fills itself.
+- Payment by cash (shows the change to return), UPI, card, credit, or a mix.
+- Hold a bill and come back to it later. Reprint a bill. A bill can be cancelled only before printing; after that, take a return.
+- Customer returns at the counter, with refund.
+- Accept agency bills, and mark short or damaged items.
+- Return goods to the agency or a supplier: expiry, damage or excess.
+- Buy from an outside supplier at the store, even without internet. A new item can be added on the spot, and the admin approves or matches it later.
+- Petty cash expenses from the counter. Example: tea, courier, cleaning.
+- Day close: opening cash, cash, UPI and card totals, expected against counted cash, and a reason for any difference.
+- Credit customers and their payments.
+- Stock list, near-expiry list and orders to the agency.
+- Counter reports: sales by date, payment mode, staff and item; returns; stock; H1 register; bills not yet sent.
+- Prints on 80 mm or 58 mm thermal paper, or A5.
+- Clear sync status. Example: "Synced 2 min ago" or "37 bills pending". A warning shows if a counter has not synced for 3 days.
+- Bills are never lost:
+  - unsent bills are backed up daily to a folder
+  - they can be saved to a file and uploaded if a PC stops working
+  - a bill that needs a check (example: sold more than the stock shown) is still saved, and comes to the admin for review
+- Each counter is registered. A lost or stolen PC can be blocked from the admin side.
+- Each staff member logs in with their own PIN. The screen locks when idle.
+- Bill numbers run separately for each counter, unique and in order, as GST rules require.
+
+
+3.12 RETAIL CUSTOMER HISTORY
+------------------------------
+- Type a name or mobile number and the customer is found. 4 digits of the mobile number are enough, even without internet.
+- New customers are saved automatically from the bill.
+- When a customer is picked, you see:
+  - the last 5 bills
+  - total spent this year
+  - credit due
+  - regular medicines
+  - the doctor last visited
+- "Repeat" button: adds their regular medicines to the bill in one click.
+- History from your other stores shows only if you switch it on. It is off by default.
+- The same history shows on the sales bill screen of the main software too.
+- Merge duplicate customers.
+
+
+3.13 LEDGERS, GROUPS AND BOOKS FOR EACH STORE
+------------------------------
+- Create ledger accounts and your own ledger groups, in levels.
+  Example: Sundry Debtors > Stores > Surat Stores.
+- Move accounts between groups. Reports total up correctly.
+- Ready groups: Sundry Debtors - Stores, Sundry Debtors - Retail, Sundry Creditors - Agencies, Sundry Creditors - Suppliers, Expiry & Breakage Loss, Store Expenses.
+- Every voucher and entry is recorded under its agency or store.
+- Each agency and store gets its own Profit & Loss, Balance Sheet and Trial Balance. You can also see them combined for one firm or for the whole group.
+- Separate bill numbering for each store and agency.
+- Sales register and purchase register.
+
+
+3.14 OUTSTANDING PAYMENT REMINDERS
+------------------------------
+- One screen for both sides:
+  - who owes you: stores and customers
+  - whom you owe: agencies and suppliers
+- Shows what is overdue, due today, or due in the next few days.
+- Send a reminder:
+  - by email
+  - by WhatsApp: it opens WhatsApp with a ready message listing the bills and amount, at no cost
+  - or copy the message and send it your own way
+- Set a follow-up date, mark "promised to pay", and add notes.
+- The dashboard shows overdue and due-today counts.
+
+
+3.15 HOT KEYS (KEYBOARD SHORTCUTS)
+------------------------------
+- Shortcuts like Tally or Marg. Examples:
+  - Alt+S new sale, Alt+P purchase, Alt+R receipt, Alt+Y payment, Alt+J journal
+  - Ctrl+S save, Ctrl+P print, Esc go back, "/" search
+  - "?" shows all the keys for the current screen
+- Make a full bill, save and print it without touching the mouse.
+- Change the keys for the whole company, or for each user.
+
+
+3.16 BULK EDIT OF ITEMS
+------------------------------
+- Filter items by company, salt, category, GST rate, schedule, stock and more.
+- Change many items at once: category, company, HSN, GST rate, minimum and maximum stock (for each store), sale rate by %.
+- See a preview of old and new values before applying.
+- Undo in one click.
+- Or export to Excel, make changes there, and upload it back.
+- Example: set the minimum stock of 2,000 items at one store in one go.
+
+
+3.17 PHARMACY PRINT FORMATS
+------------------------------
+- Wholesale bill (A4 or A5): GST and drug licence numbers of both parties, pack, HSN, batch, expiry, MRP, free quantity, discount, and an HSN-wise tax summary. Long bills run neatly over many pages.
+- Retail bill (80 mm, 58 mm or A5): store drug licence and GST number, patient, doctor, batch, expiry, "You saved", and pharmacist.
+- Delivery challan for transfers between stores under the same GST number.
+
+
+3.18 OWNER'S GROUP DASHBOARD
+------------------------------
+- Every store on one screen:
+  - today's and this month's sales, and margin
+  - stock value at cost and at MRP
+  - near-expiry stock value
+  - bills and returns waiting to be accepted
+  - store dues
+  - when each counter last synced
+- Agency sales to your own stores are shown apart from sales to outside customers, so group sales are not counted twice.
+
+
+3.19 GST RETURNS
+------------------------------
+- GSTR-1 and GSTR-3B for each GST number, in the government portal format (JSON and Excel), ready to upload.
+- Stores that share one GST number are combined into one return automatically, with a store-wise breakup.
+- The owner also gets a summary across all GST numbers. This is for checking only, not for filing.
+- Before filing, a list shows bills from that month that are not yet saved or not yet sent from a counter.
+- Lock a month after filing, so no one can change old entries.
+- GSTR-2B matching: upload the 2B file from the portal and match it with your purchase bills. You see:
+  - matched
+  - not matching (amount or date)
+  - missing in your books
+  - missing in 2B (the supplier has not filed, so your input credit is at risk)
+- GSTR-9 (yearly return): worked out from your books and the returns you filed, with any differences shown. Download in the portal format.
+- Note: GSTR-2 has not been in use since 2017. GSTR-2B matching does that job now.
+
+
+3.20 REPORTS (VIEWS) WITH FILTERS AND EXPORT
+------------------------------
+- Ready report screens with filters: date, store, party, item, company, salt, category, batch and more.
+- Group, see totals, and click a line to open the bill.
+- Download in Excel, CSV or PDF, or print.
+- Save your favourite filters to use again.
+- A store sees only the reports you allow. Cost columns stay hidden for people without permission.
+
+Reports included:
+- Sales: sales register; item-wise, party-wise, company-wise, salt-wise and doctor-wise sales; bill-wise discount; sales returns; daily summary by payment mode; hour-wise counter sales.
+- Purchase: purchase register; item-wise, supplier-wise and company-wise purchases; free goods received; purchase rate history; purchase return and breakage/expiry return register; claim ageing.
+- Stock: current stock by item, company or category; batch-wise stock; near-expiry and expired; stock value at cost, PTR and MRP; item stock ledger; fast, slow and non-moving items; dead stock; negative stock; shortage and reorder list; stock ageing; transfers; stock on the way between branches.
+- Accounts: outstanding to receive and to pay, bill-wise with ageing; day book; cash book; bank book; expense register; voucher register.
+- Pricing: price list view (MRP, PTR, PTS and each price list's rate); margin view (MRP against cost); supplier rate comparison.
+- Group: store-wise sales and margin; item-by-store sales; purchase against sales by store; agency-to-store supply register; pending network returns.
+- GST: HSN summary, rate-wise summary, B2B and B2C split.
+- Compliance: H1 / X register.
+
+
+3.21 E-WAY BILL AND E-INVOICE
+------------------------------
+When they are needed:
+- E-way bill: when goods worth more than Rs. 50,000 move in one consignment.
+- E-invoice: once a firm's yearly turnover crosses Rs. 5 crore. After that, every bill to a GST-registered buyer needs it, including agency-to-store bills.
+
+Level 1 (no running cost):
+- Enter transport details on the bill: transporter, vehicle number and distance.
+- KhataOne lists the bills that need an e-way bill and makes the government file for them.
+- You upload that file on the free government portal, then bring the numbers back into KhataOne. They print on the bill.
+- E-way bill validity is tracked, with an "expiring soon" list.
+- The same steps work for e-invoice. The QR code prints on the bill.
+
+Level 2 (optional, paid add-on):
+- The e-way bill and e-invoice are made automatically when the bill is saved, through a GST service provider.
+- The provider charges a small fee for each e-way bill or e-invoice. See Part 5.
+
+
+==============================
+PART 4: THE ORDER IN WHICH YOU GET THEM
+==============================
+
+We build the features you need for daily work first, so you can start using KhataOne as early as possible. The rest follow while you are using it.
+
+Stage 1: Agencies go live (online)
+Everything in Part 2, plus:
+- network setup and who sees what (3.1, 3.2)
+- medicine master, batch, expiry and pricing (3.3 to 3.5)
+- supplier bill import (3.6)
+- agency-to-store bills, returns and indents (3.7, 3.8)
+- breakage and expiry returns, kits (3.9, 3.10)
+- ledger groups and books for each store (3.13)
+- reminders, hot keys and bulk edit (3.14 to 3.16)
+- print formats and the group dashboard (3.17, 3.18)
+- GSTR-1 and GSTR-3B in portal format (3.19)
+
+Stage 2: Stores go live
+- counter billing without internet (3.11)
+- retail customer history (3.12)
+- moving your data in, then starting the stores one by one
+
+Stage 3: GSTR-2B matching and GSTR-9 (3.19)
+
+Stage 4: Reports with filters and export (3.20)
+
+Stage 5: E-way bill and e-invoice (3.21)
+
+
+==============================
+PART 5: GOOD TO KNOW
+==============================
+
+- Store counters need a computer with Google Chrome or Microsoft Edge.
+- Each store gets 2 billing counters. More counters can be added at an extra cost.
+- Connect each store computer to the internet at least once a week, and do not clear the browser data.
+- Sending WhatsApp messages by hand through the WhatsApp link is free. Automatic WhatsApp or SMS sending needs a paid service.
+- E-way bill and e-invoice Level 2 needs a paid GST service provider. The fee depends on how many you make.
+- Paid outside services are not included. We tell you the cost first, and they are billed at actual cost once you agree.
+- Small details of some features (exact shortcut keys, claim rules, which reports come first) will be decided with you while building them.
