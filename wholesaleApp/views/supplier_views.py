@@ -338,6 +338,32 @@ def supplier_edit(request, pk):
     supplier = get_object_or_404(SupplierMaster, pk=pk, is_deleted=False)
     
     if request.method == 'POST':
+        from decimal import Decimal, InvalidOperation
+        from django.core.validators import validate_email
+        from django.core.exceptions import ValidationError
+        name = (request.POST.get('name') or '').strip()
+        mobile = (request.POST.get('mobile') or '').strip()
+        alternate_mobile = (request.POST.get('alternate_mobile') or '').strip()
+        email = (request.POST.get('email') or '').strip()
+        gstin = (request.POST.get('gstin') or '').strip().upper()
+        pincode = (request.POST.get('pincode') or '').strip()
+        def edit_supplier_error(message):
+            messages.error(request, message)
+            return redirect('supplier_edit', pk=supplier.pk)
+        if not name: return edit_supplier_error('Supplier name is required.')
+        if not mobile.isdigit() or len(mobile) != 10: return edit_supplier_error('Enter a valid 10-digit supplier mobile number.')
+        if alternate_mobile and (not alternate_mobile.isdigit() or len(alternate_mobile) != 10 or alternate_mobile == mobile): return edit_supplier_error('Enter a different valid 10-digit alternate mobile number.')
+        if email:
+            try: validate_email(email)
+            except ValidationError: return edit_supplier_error('Enter a valid email address.')
+        if gstin and (len(gstin) != 15 or not gstin[:2].isdigit()): return edit_supplier_error('Enter a valid 15-character GSTIN.')
+        if pincode and (not pincode.isdigit() or len(pincode) != 6): return edit_supplier_error('Enter a valid 6-digit PIN code.')
+        for field_name, label in (('opening_balance', 'Opening Balance'), ('credit_limit', 'Credit Limit'), ('credit_days', 'Credit Days')):
+            try:
+                value = Decimal(request.POST.get(field_name, '0') or '0')
+                if not value.is_finite() or value < 0 or (field_name == 'credit_days' and value != value.to_integral_value()): raise InvalidOperation
+            except (InvalidOperation, ValueError): return edit_supplier_error(f'{label} must be a valid non-negative number.')
+        if SupplierMaster.objects.filter(mobile=mobile, is_deleted=False).exclude(pk=supplier.pk).exists(): return edit_supplier_error('A supplier with this mobile number already exists.')
         state, state_code, is_out_state, state_error = _supplier_tax_state(
             request,
             request.POST.get('state', ''),
@@ -358,8 +384,8 @@ def supplier_edit(request, pk):
                 ) or '',
             })
 
-        supplier.name = request.POST['name']
-        supplier.mobile = request.POST['mobile']
+        supplier.name = name
+        supplier.mobile = mobile
         supplier.address = request.POST.get('address', '')
         supplier.city = request.POST.get('city', '')
         supplier.state = state
