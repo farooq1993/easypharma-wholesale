@@ -826,18 +826,34 @@ def supplier_payment_create(request):
     suppliers = SupplierMaster.objects.filter(status=True, is_deleted=False)
     
     if request.method == 'POST':
-        supplier_id = request.POST.get('supplier')
-        payment_date = request.POST.get('payment_date')
+        from django.utils.dateparse import parse_date
+        from decimal import InvalidOperation
+        supplier_id = (request.POST.get('supplier') or '').strip()
+        payment_date_raw = (request.POST.get('payment_date') or '').strip()
+        payment_date = parse_date(payment_date_raw)
+        payment_mode = (request.POST.get('payment_mode') or 'Cash').strip()
+        reference_no = (request.POST.get('reference_no') or '').strip()
+        if not supplier_id.isdigit() or not suppliers.filter(pk=supplier_id).exists():
+            messages.error(request, 'Select a valid active supplier.')
+            return redirect('supplier_payment_list')
+        if not payment_date or payment_date > __import__('datetime').date.today():
+            messages.error(request, 'Enter a valid payment date; future dates are not allowed.')
+            return redirect('supplier_payment_list')
+        if payment_mode not in ('Cash', 'Bank', 'Cheque', 'UPI', 'NEFT', 'RTGS', 'IMPS', 'Other'):
+            messages.error(request, 'Select a valid payment mode.')
+            return redirect('supplier_payment_list')
+        try:
+            amount = Decimal(request.POST.get('amount', '0'))
+            if not amount.is_finite() or amount <= 0: raise InvalidOperation
+        except (InvalidOperation, ValueError, TypeError):
+            messages.error(request, 'Payment amount must be greater than zero.')
+            return redirect('supplier_payment_list')
         from wholesaleApp.models.financial_year import is_date_in_closed_fy
         if is_date_in_closed_fy(payment_date):
             messages.error(request, "Action Denied: The selected payment date falls within a closed Financial Year.")
             return redirect('supplier_payment_list')
-        amount = Decimal(request.POST.get('amount', 0))
-        payment_mode = request.POST.get('payment_mode', 'Cash')
-        reference_no = request.POST.get('reference_no', '')
         remarks = request.POST.get('remarks', '')
-        
-        supplier = get_object_or_404(SupplierMaster, id=supplier_id)
+        supplier = suppliers.get(pk=supplier_id)
         
         payment = SupplierPayment.objects.create(
             supplier=supplier,
