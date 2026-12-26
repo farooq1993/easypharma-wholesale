@@ -4,6 +4,7 @@
 {% block page_title %}{{ page_title }}{% endblock %}
 
 {% block content %}
+{% include 'includes/back_button.html' with back_url_name='reports_dashboard' %}
 <!-- Date & Area Filter Form -->
 <div class="card shadow-sm border-0 rounded-4 mb-4 mt-2">
     <div class="card-body p-4">
