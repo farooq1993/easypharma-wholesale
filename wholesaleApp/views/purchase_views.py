@@ -94,34 +94,53 @@ def po_create(request):
     products = ProductMaster.objects.filter(status=True, is_deleted=False)
     
     if request.method == 'POST':
-        supplier_id = request.POST.get('supplier')
-        po_date = request.POST.get('po_date')
-        po_number = request.POST.get('po_number')
+        from django.utils.dateparse import parse_date
+        from datetime import date
+        supplier_id = (request.POST.get('supplier') or '').strip()
+        po_date_raw = (request.POST.get('po_date') or '').strip()
+        po_number = (request.POST.get('po_number') or '').strip()
+        supplier = suppliers.filter(pk=supplier_id).first() if supplier_id.isdigit() else None
+        parsed_po_date = parse_date(po_date_raw)
+        product_ids = request.POST.getlist('product[]')
+        quantities = request.POST.getlist('quantity[]')
+        expected_rates = request.POST.getlist('expected_rate[]')
+        def po_error(message):
+            messages.error(request, message)
+            return redirect('po_list')
+        if not supplier: return po_error('Select a valid active supplier.')
+        if not po_number or len(po_number) > 100: return po_error('Enter a valid Purchase Order number.')
+        if PurchaseOrder.objects.filter(po_number__iexact=po_number).exists(): return po_error('Purchase Order number already exists.')
+        if not parsed_po_date or parsed_po_date > date.today(): return po_error('Enter a valid PO date; future dates are not allowed.')
+        if not product_ids or len(product_ids) != len(quantities) or len(product_ids) != len(expected_rates): return po_error('Add at least one complete product line.')
+        validated = []
+        try:
+            for index, (prod_id, qty_raw, rate_raw) in enumerate(zip(product_ids, quantities, expected_rates), start=1):
+                product = products.filter(pk=prod_id).first() if str(prod_id).isdigit() else None
+                if not product: raise ValueError(f'Item {index}: Select a valid active product.')
+                qty = int(qty_raw)
+                rate = Decimal(rate_raw)
+                if qty <= 0 or not rate.is_finite() or rate < 0: raise ValueError(f'Item {index}: Quantity must be positive and rate non-negative.')
+                validated.append((product, qty, rate))
+        except (ValueError, TypeError, ArithmeticError):
+            messages.error(request, 'Invalid PO item quantity or expected rate.')
+            return redirect('po_list')
         
         # Create Purchase Order
         po = PurchaseOrder.objects.create(
             po_number=po_number,
-            supplier_id=supplier_id,
-            po_date=po_date,
+            supplier=supplier,
+            po_date=parsed_po_date,
             status='Sent',
             created_by=request.user if request.user.is_authenticated else None
         )
         
-        product_ids = request.POST.getlist('product[]')
-        quantities = request.POST.getlist('quantity[]')
-        expected_rates = request.POST.getlist('expected_rate[]')
-        
         net_amount = Decimal('0.00')
-        for i in range(len(product_ids)):
-            prod_id = product_ids[i]
-            qty = int(quantities[i])
-            rate = Decimal(expected_rates[i])
+        for product, qty, rate in validated:
             total = qty * rate
             net_amount += total
-            
             PurchaseOrderItem.objects.create(
                 purchase_order=po,
-                product_id=prod_id,
+                product=product,
                 quantity=qty,
                 expected_rate=rate,
                 total_amount=total
