@@ -82,6 +82,9 @@ def company_create(request):
     if request.method == 'POST':
         name = (request.POST.get('name') or '').strip()
         code = (request.POST.get('code') or '').strip()
+        if len(name) > 150:
+            message = 'Company name cannot exceed 150 characters.'
+            return JsonResponse({'status': 'error', 'message': message}, status=400) if is_ajax else (messages.error(request, message) or redirect('company_list'))
         
         if not name:
             if is_ajax:
@@ -458,7 +461,44 @@ def product_create(request):
         scheme_free = request.POST.get('scheme_free', 0)
         units_per_strip = request.POST.get('units_per_strip', 1)
         strips_per_box = request.POST.get('strips_per_box', 1)
-        
+
+        # Validate Product Master fields before touching the database.
+        from decimal import Decimal, InvalidOperation
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('json') == 'true'
+        def product_error(message):
+            if is_ajax:
+                return JsonResponse({'status': 'error', 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('product_list')
+
+        name = (name or '').strip()
+        pack_size = (pack_size or '').strip()
+        if not name:
+            return product_error('Product name is required.')
+        if not pack_size:
+            return product_error('Pack size is required.')
+        if not company_id or not str(company_id).isdigit() or not CompanyMaster.objects.filter(pk=company_id, status=True, is_deleted=False).exists():
+            return product_error('Select a valid company.')
+        if type_id and (not str(type_id).isdigit() or not ProductTypeMaster.objects.filter(pk=type_id, status=True, is_deleted=False).exists()):
+            return product_error('Select a valid product type.')
+        for field_name, label in (('units_per_strip', 'Units per Strip'), ('strips_per_box', 'Strips per Box'), ('min_stock', 'Minimum Stock'), ('scheme_qty', 'Scheme Quantity'), ('scheme_free', 'Scheme Free Quantity')):
+            raw = str(request.POST.get(field_name, '1' if field_name in ('units_per_strip', 'strips_per_box') else '0') or '0').strip()
+            try:
+                number = int(raw)
+                minimum = 1 if field_name in ('units_per_strip', 'strips_per_box') else 0
+                if number < minimum:
+                    raise ValueError
+            except (TypeError, ValueError):
+                return product_error(f'{label} must be a valid integer (minimum {minimum}).')
+        try:
+            gst_value = Decimal(str(gst_rate or '12'))
+            if not gst_value.is_finite() or gst_value < 0 or gst_value > 100:
+                raise InvalidOperation
+        except (InvalidOperation, ValueError):
+            return product_error('GST rate must be between 0 and 100.')
+        if hsn_code and len(hsn_code.strip()) not in (4, 6, 8):
+            return product_error('HSN code must contain 4, 6 or 8 characters.')
+
         # Calculate gst_rate from selected slab if available
         if tax_slab_id and tax_slab_id.isdigit():
             slab = TaxMaster.objects.filter(id=int(tax_slab_id), is_deleted=False).first()
