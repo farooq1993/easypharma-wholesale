@@ -742,7 +742,7 @@
 </div>
 
 <script>
-window.purchasePageData = {
+
 const tenantGstStateCode = "{{ tenant_state_code|default:'' }}";
     const supplierList = [
         {% for supplier in suppliers %}
@@ -766,7 +766,7 @@ const tenantGstStateCode = "{{ tenant_state_code|default:'' }}";
     };
 
 
-};
+window.purchasePageData = { tenantGstStateCode, supplierList, productCatalog };
 </script>
 <script src="{% static 'js/purchase/entry-form.js' %}" defer></script>
 
