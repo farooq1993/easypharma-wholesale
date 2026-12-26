@@ -216,6 +216,55 @@ def supplier_create(request):
         messages.error(request, "Access Denied: You do not have permission to add Supplier Master.")
         return redirect('supplier_list')
     if request.method == 'POST':
+        # Validate supplier identity and financial fields before saving.
+        from decimal import Decimal, InvalidOperation
+        from django.core.validators import validate_email
+        from django.core.exceptions import ValidationError
+        name = (request.POST.get('name') or '').strip()
+        mobile = (request.POST.get('mobile') or '').strip()
+        alternate_mobile = (request.POST.get('alternate_mobile') or '').strip()
+        email = (request.POST.get('email') or '').strip()
+        gstin = (request.POST.get('gstin') or '').strip().upper()
+        pincode = (request.POST.get('pincode') or '').strip()
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('json') == 'true'
+
+        def supplier_validation_error(message):
+            if is_ajax:
+                return JsonResponse({'status': 'error', 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('supplier_list')
+
+        if not name:
+            return supplier_validation_error('Supplier name is required.')
+        if not mobile.isdigit() or len(mobile) != 10:
+            return supplier_validation_error('Enter a valid 10-digit supplier mobile number.')
+        if alternate_mobile and (not alternate_mobile.isdigit() or len(alternate_mobile) != 10):
+            return supplier_validation_error('Enter a valid 10-digit alternate mobile number.')
+        if alternate_mobile and alternate_mobile == mobile:
+            return supplier_validation_error('Alternate mobile number must differ from primary mobile.')
+        if email:
+            try:
+                validate_email(email)
+            except ValidationError:
+                return supplier_validation_error('Enter a valid email address.')
+        if gstin and (len(gstin) != 15 or not gstin[:2].isdigit()):
+            return supplier_validation_error('Enter a valid 15-character GSTIN.')
+        if pincode and (not pincode.isdigit() or len(pincode) != 6):
+            return supplier_validation_error('Enter a valid 6-digit PIN code.')
+        for field_name, label in (('opening_balance', 'Opening Balance'), ('credit_limit', 'Credit Limit'), ('credit_days', 'Credit Days')):
+            raw = (request.POST.get(field_name) or '0').strip()
+            try:
+                value = Decimal(raw)
+                if not value.is_finite() or value < 0 or (field_name == 'credit_days' and value != value.to_integral_value()):
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError):
+                return supplier_validation_error(f'{label} must be a valid non-negative number.')
+        duplicate_qs = SupplierMaster.objects.filter(mobile=mobile, is_deleted=False)
+        if request.resolver_match and request.resolver_match.url_name == 'supplier_edit':
+            duplicate_qs = duplicate_qs.exclude(pk=pk)
+        if duplicate_qs.exists():
+            return supplier_validation_error('A supplier with this mobile number already exists.')
+
         state, state_code, is_out_state, state_error = _supplier_tax_state(
             request,
             request.POST.get('state', ''),
@@ -234,9 +283,9 @@ def supplier_create(request):
             })
 
         supplier = SupplierMaster(
-            name=request.POST['name'],
-            mobile=request.POST['mobile'],
-            gstin=request.POST.get('gstin', ''),
+            name=name,
+            mobile=mobile,
+            gstin=gstin,
             address=request.POST.get('address', ''),
             city=request.POST.get('city', ''),
             state=state,
@@ -249,7 +298,7 @@ def supplier_create(request):
             dl_number_2=request.POST.get('dl_number_2', ''),
             dl_number_3=request.POST.get('dl_number_3', ''),
             alternate_mobile=request.POST.get('alternate_mobile', ''),
-            email=request.POST.get('email', ''),
+            email=email,
             is_out_state=is_out_state,
             created_by=request.user if request.user.is_authenticated else None
         )
