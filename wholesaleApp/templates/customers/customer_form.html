@@ -256,15 +256,16 @@
         options.forEach(opt => {
             if (!opt.value) return; // Keep "Select Subarea"
             const optAreaId = opt.getAttribute('data-area-id');
-            if (!areaId || optAreaId === areaId) {
-                opt.style.display = '';
-            } else {
-                opt.style.display = 'none';
-                if (opt.selected) {
-                    subareaSelect.value = '';
-                }
+            const isAllowed = !areaId || optAreaId === String(areaId);
+            opt.disabled = !isAllowed;
+            opt.hidden = !isAllowed;
+            if (!isAllowed && opt.selected) {
+                subareaSelect.value = '';
             }
         });
+        if (typeof window.refreshERPSelect === 'function') {
+            window.refreshERPSelect(subareaSelect, subareaSelect.value);
+        }
     }
 
     // Modal 1: Submit New Area via AJAX
