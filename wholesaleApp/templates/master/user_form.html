@@ -4,6 +4,7 @@
 {% block page_title %}{{ page_title }}{% endblock %}
 
 {% block content %}
+{% include 'includes/back_button.html' with back_url_name='user_list' %}
 <div class="card shadow-sm border-0 rounded-4 max-width-600 mx-auto">
     <div class="card-header bg-white py-3 border-bottom-0">
         <h5 class="mb-0 text-primary fw-bold">
