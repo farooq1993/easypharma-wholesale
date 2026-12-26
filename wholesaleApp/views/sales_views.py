@@ -311,10 +311,6 @@ def invoice_create(request):
             messages.error(request, "Please select a customer for a wholesale invoice.")
             return redirect('invoice_create')
         customer_id = customer_id or None
-        gross_amount = Decimal(request.POST.get('gross_amount', 0))
-        discount_amount = Decimal(request.POST.get('discount_amount', 0))
-        gst_amount = Decimal(request.POST.get('gst_amount', 0))
-        net_amount = Decimal(request.POST.get('net_amount', 0))
         eway_bill = request.POST.get('eway_bill', '').strip() or None
         mr_id = _normalize_optional_posted_id(request.POST.get('mr'))
         mr = None
@@ -345,16 +341,60 @@ def invoice_create(request):
             messages.error(request, "A product or batch selection is invalid. Please select them again.")
             return redirect('invoice_create')
 
+        # Validate payment, dates, quantities and all monetary inputs before saving.
+        from django.utils.dateparse import parse_date
+        from decimal import InvalidOperation
+        parsed_date = parse_date(invoice_date) if isinstance(invoice_date, str) else invoice_date
+        if not parsed_date:
+            messages.error(request, "Please enter a valid invoice date.")
+            return redirect('invoice_create')
+        if parsed_date > datetime.date.today():
+            messages.error(request, "Invoice date cannot be in the future.")
+            return redirect('invoice_create')
+        if payment_type not in ('Cash', 'Credit'):
+            messages.error(request, "Invalid payment type.")
+            return redirect('invoice_create')
+
+        def parse_sale_amount(raw, label, allow_zero=True):
+            try:
+                value = Decimal(str(raw if raw not in (None, '') else '0'))
+            except (InvalidOperation, ValueError, TypeError):
+                raise ValueError(f"{label} must be a valid amount.")
+            if not value.is_finite() or value < 0 or (not allow_zero and value <= 0):
+                raise ValueError(f"{label} must be a valid non-negative amount.")
+            return value
+
+        try:
+            gross_amount = parse_sale_amount(request.POST.get('gross_amount'), 'Gross amount')
+            discount_amount = parse_sale_amount(request.POST.get('discount_amount'), 'Discount amount')
+            gst_amount = parse_sale_amount(request.POST.get('gst_amount'), 'GST amount')
+            net_amount = parse_sale_amount(request.POST.get('net_amount'), 'Net amount')
+            cn_adjusted = parse_sale_amount(request.POST.get('cn_adjusted'), 'Credit note adjustment')
+            if discount_amount > gross_amount:
+                raise ValueError("Discount amount cannot exceed gross amount.")
+            if cn_adjusted > gross_amount + gst_amount:
+                raise ValueError("Credit note adjustment cannot exceed invoice value.")
+            for idx, (qty_raw, free_raw, rate_raw, discount_raw, total_raw) in enumerate(zip(quantities, free_quantities, sale_rates, discounts, totals), start=1):
+                qty = Decimal(str(qty_raw or '0'))
+                free_qty = Decimal(str(free_raw or '0'))
+                rate = parse_sale_amount(rate_raw, f"Item {idx} sale rate")
+                discount = parse_sale_amount(discount_raw, f"Item {idx} discount")
+                line_total = parse_sale_amount(total_raw, f"Item {idx} total")
+                if not qty.is_finite() or not free_qty.is_finite() or qty < 0 or free_qty < 0 or (qty == 0 and free_qty == 0):
+                    raise ValueError(f"Item {idx}: Enter a positive quantity; negative quantities are not allowed.")
+                if discount > 100:
+                    raise ValueError(f"Item {idx}: Discount cannot exceed 100%.")
+                if rate <= 0:
+                    raise ValueError(f"Item {idx}: Sale rate must be greater than zero.")
+        except (ValueError, InvalidOperation, TypeError):
+            messages.error(request, str(__import__('sys').exc_info()[1]) or "Please check invoice amounts and item quantities.")
+            return redirect('invoice_create')
+
         adjusted_cn_id = _normalize_optional_posted_id(request.POST.get('adjusted_cn_id'))
         if adjusted_cn_id and not adjusted_cn_id.isdigit():
             messages.error(request, "Please select a valid credit note.")
             return redirect('invoice_create')
 
-        # Parse invoice_date to datetime.date object for calculations
-        if isinstance(invoice_date, str):
-            parsed_date = datetime.datetime.strptime(invoice_date, '%Y-%m-%d').date()
-        else:
-            parsed_date = invoice_date
 
         # 1. Pre-validate stock availability & pharma compliance (no expired medicine sales)
         validated_batches = []
@@ -426,7 +466,6 @@ def invoice_create(request):
                 break
             next_id += 1
         
-        cn_adjusted = Decimal(request.POST.get('cn_adjusted', 0) or 0)
         
         # 2. Create Sales Invoice
         invoice = SalesInvoice.objects.create(
