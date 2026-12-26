@@ -1137,47 +1137,70 @@ def sales_return_create(request):
     products = ProductMaster.objects.filter(status=True, is_deleted=False)
     
     if request.method == 'POST':
-        customer_id = request.POST.get('customer')
-        return_number = request.POST.get('return_number')
-        return_date = request.POST.get('return_date')
+        from django.utils.dateparse import parse_date
+        from decimal import InvalidOperation
+        customer_id = (request.POST.get('customer') or '').strip()
+        return_number = (request.POST.get('return_number') or '').strip()
+        return_date_raw = (request.POST.get('return_date') or '').strip()
+        return_date = parse_date(return_date_raw)
+        if not customer_id.isdigit() or not customers.filter(pk=customer_id).exists():
+            messages.error(request, 'Select a valid active customer.')
+            return redirect('sales_return_create')
+        if not return_number or len(return_number) > 100:
+            messages.error(request, 'Enter a valid sales return number.')
+            return redirect('sales_return_create')
+        if SalesReturn.objects.filter(return_number__iexact=return_number).exists():
+            messages.error(request, 'This sales return number already exists.')
+            return redirect('sales_return_create')
+        if not return_date or return_date > datetime.date.today():
+            messages.error(request, 'Enter a valid return date; future dates are not allowed.')
+            return redirect('sales_return_create')
         from wholesaleApp.models.financial_year import is_date_in_closed_fy
         if is_date_in_closed_fy(return_date):
             messages.error(request, "Action Denied: The selected return date falls within a closed Financial Year.")
             return redirect('sales_return_list')
-        gross_amount = Decimal(request.POST.get('gross_amount', 0))
-        gst_amount = Decimal(request.POST.get('gst_amount', 0))
-        net_amount = Decimal(request.POST.get('net_amount', 0))
         remarks = request.POST.get('remarks', '')
-        
-        customer = get_object_or_404(CustomerMaster, id=customer_id)
-        
-        # Create return
-        s_return = SalesReturn.objects.create(
-            customer=customer,
-            return_number=return_number,
-            return_date=return_date,
-            gross_amount=gross_amount,
-            gst_amount=gst_amount,
-            net_amount=net_amount,
-            remarks=remarks,
-            created_by=request.user if request.user.is_authenticated else None
-        )
-        
-        # Parse return items
+        customer = customers.get(pk=customer_id)
         product_ids = request.POST.getlist('product[]')
         batch_ids = request.POST.getlist('batch[]')
         sale_rates = request.POST.getlist('sale_rate[]')
         quantities = request.POST.getlist('quantity[]')
         totals = request.POST.getlist('total_amount[]')
-        
-        for i in range(len(product_ids)):
-            prod_id = product_ids[i]
-            batch_id = batch_ids[i]
-            s_rate = Decimal(sale_rates[i])
-            qty = int(quantities[i])
-            total_val = Decimal(totals[i])
-            
-            batch = get_object_or_404(ProductBatch, id=batch_id)
+        if not product_ids or any(len(values) != len(product_ids) for values in (batch_ids, sale_rates, quantities, totals)):
+            messages.error(request, 'Add at least one complete sales return item.')
+            return redirect('sales_return_create')
+        validated_items = []
+        total_gross = Decimal('0')
+        try:
+            for i, (prod_id, batch_id, rate_raw, qty_raw, total_raw) in enumerate(zip(product_ids, batch_ids, sale_rates, quantities, totals), start=1):
+                if not prod_id.isdigit() or not batch_id.isdigit():
+                    raise ValueError(f'Item {i}: Select a valid product and batch.')
+                batch = ProductBatch.objects.select_for_update().select_related('product').filter(pk=batch_id, product_id=prod_id, product__status=True, product__is_deleted=False).first()
+                if not batch: raise ValueError(f'Item {i}: Product and batch do not match.')
+                qty = int(qty_raw)
+                rate = Decimal(rate_raw)
+                line_total = Decimal(total_raw)
+                if qty <= 0 or not rate.is_finite() or rate < 0 or not line_total.is_finite() or line_total < 0:
+                    raise ValueError(f'Item {i}: Quantity must be positive and amounts must be non-negative.')
+                validated_items.append((prod_id, batch, rate, qty, line_total))
+                total_gross += line_total
+        except (ValueError, TypeError, ArithmeticError):
+            messages.error(request, 'Invalid sales return item quantity or amount.')
+            return redirect('sales_return_create')
+        try:
+            gst_amount = Decimal(request.POST.get('gst_amount', '0'))
+            net_amount = Decimal(request.POST.get('net_amount', '0'))
+            if not gst_amount.is_finite() or not net_amount.is_finite() or gst_amount < 0 or net_amount < 0:
+                raise InvalidOperation
+        except (InvalidOperation, ValueError, TypeError):
+            messages.error(request, 'Sales return totals must be valid non-negative amounts.')
+            return redirect('sales_return_create')
+        s_return = SalesReturn.objects.create(
+            customer=customer, return_number=return_number, return_date=return_date,
+            gross_amount=total_gross, gst_amount=gst_amount, net_amount=net_amount,
+            remarks=remarks, created_by=request.user if request.user.is_authenticated else None
+        )
+        for prod_id, batch, s_rate, qty, total_val in validated_items:
             
             # Create Sales Return Item
             SalesReturnItem.objects.create(
