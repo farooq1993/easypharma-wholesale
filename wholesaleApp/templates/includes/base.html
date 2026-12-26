@@ -536,7 +536,7 @@
                 if (select.disabled && !select.options.length) return;
                 if (typeof Choices === "undefined") return;
                 const instance = new Choices(select, {
-                    searchEnabled: select.dataset.search === "false" ? false : select.options.length >= 4,
+                    searchEnabled: select.dataset.search === "false" ? false : true,
                     searchChoices: true,
                     searchFields: ["label", "value"],
                     searchPlaceholderValue: "Type to search...",
