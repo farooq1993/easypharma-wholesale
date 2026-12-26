@@ -193,6 +193,22 @@ def customer_edit(request, pk):
         return redirect('home')
         
     customer = get_object_or_404(CustomerMaster, pk=pk, is_deleted=False)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if is_ajax and request.method == 'GET':
+        return JsonResponse({
+            'status': 'success',
+            'customer': {
+                'id': customer.pk, 'name': customer.name, 'customer_type': customer.customer_type,
+                'mobile': customer.mobile, 'alternate_mobile': customer.alternate_mobile or '',
+                'email': customer.email or '', 'gstin': customer.gstin or '',
+                'dl_number_1': customer.dl_number_1 or '', 'dl_number_2': customer.dl_number_2 or '',
+                'dl_number_3': customer.dl_number_3 or '', 'area': customer.area_id or '',
+                'subarea': customer.subarea_id or '', 'city': customer.city or '',
+                'address': customer.address or '', 'state': customer.state or '',
+                'pincode': customer.pincode or '', 'opening_balance': str(customer.opening_balance or 0),
+                'credit_limit': str(customer.credit_limit or 0), 'credit_days': customer.credit_days or 0
+            }
+        })
     areas = AreaMaster.objects.filter(is_active=True).order_by('city')
     subareas = SubareaMaster.objects.filter(is_active=True).select_related('area').order_by('name')
     
@@ -232,6 +248,16 @@ def customer_edit(request, pk):
         customer.save()
         from wholesaleApp.utils.list_helpers import invalidate_list_cache
         invalidate_list_cache('customers')
+        if is_ajax:
+            return JsonResponse({
+                'status': 'success', 'message': 'Customer details updated successfully.',
+                'customer': {
+                    'id': customer.pk, 'name': customer.name, 'customer_type': customer.customer_type,
+                    'mobile': customer.mobile, 'dl': customer.dl_number_1 or '',
+                    'address': customer.address or '', 'area': customer.area.city if customer.area_id else '',
+                    'city': customer.city or ''
+                }
+            })
         messages.success(request, 'Customer updated successfully!')
         return redirect('customer_list')
     
