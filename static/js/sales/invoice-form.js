@@ -1,0 +1,2519 @@
+const subAreaMap = window.subAreaMap || {};
+const customerList = window.customerList || [];
+const productCatalog = window.productCatalog || {};
+const productList = window.productList || [];
+    const batchCache = {};
+
+
+    function fetchProductBatches(productId, callback) {
+        if (batchCache[productId]) {
+            if (callback) callback(batchCache[productId]);
+            return;
+        }
+        fetch(`/api/product/${productId}/batches/`)
+            .then(res => res.json())
+            .then(batches => {
+                batchCache[productId] = batches;
+                if (callback) callback(batches);
+            });
+    }
+
+    // ==================== PREMIUM COMBOBOX ENGINE ====================
+    function setupCombobox(inputEl, dataset, onSelectCallback, onAddCallback) {
+        const container = inputEl.closest(".combobox-container");
+        const menu = container.querySelector(".combobox-menu");
+        const hiddenInput = container.querySelector(".combobox-hidden-value");
+        let activeIdx = -1;
+
+        inputEl.addEventListener("focus", () => {
+            if (inputEl.id === "entryProdSearch" && !hiddenInput.value) {
+                if (typeof clearProductInspector === "function") clearProductInspector();
+            }
+            renderSuggestions(inputEl.value);
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!container.contains(e.target)) {
+                menu.style.display = "none";
+            }
+        });
+
+        inputEl.addEventListener("input", () => {
+            renderSuggestions(inputEl.value);
+            if (inputEl.value.trim() === "") {
+                hiddenInput.value = "";
+                const outBadge = document.getElementById("customerOutstandingBadge");
+                if (outBadge) {
+                    outBadge.style.display = "none";
+                }
+                if (typeof updateCustomerAddressPreview === "function" && inputEl.id === "customerSearch") {
+                    updateCustomerAddressPreview(null);
+                }
+                if (inputEl.id === "entryProdSearch" && typeof resetEntryBarFields === "function") {
+                    resetEntryBarFields();
+                }
+            }
+        });
+
+        inputEl.addEventListener("keydown", (e) => {
+            const items = menu.querySelectorAll("li:not(.footer-item)");
+            
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (menu.style.display === "none") {
+                    menu.style.display = "block";
+                    return;
+                }
+                if (items.length > 0) {
+                    activeIdx = (activeIdx + 1) % items.length;
+                    highlightItem(items);
+                }
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (items.length > 0) {
+                    activeIdx = (activeIdx - 1 + items.length) % items.length;
+                    highlightItem(items);
+                }
+            } else if (e.key === "Enter") {
+                if (menu.style.display !== "none") {
+                    e.preventDefault();
+                    if (activeIdx > -1 && activeIdx < items.length) {
+                        selectItem(items[activeIdx]);
+                    } else if (items.length > 0) {
+                        selectItem(items[0]);
+                    } else {
+                        menu.style.display = "none";
+                    }
+                }
+            } else if (e.key === "Escape") {
+                menu.style.display = "none";
+            } else if (e.key === "F4") {
+                e.preventDefault();
+                e.stopPropagation();
+                menu.style.display = "none";
+                if (onAddCallback) onAddCallback();
+            }
+        });
+
+        function highlightItem(items) {
+            items.forEach((item, idx) => {
+                if (idx === activeIdx) {
+                    item.classList.add("active");
+                    item.scrollIntoView({ block: "nearest" });
+                } else {
+                    item.classList.remove("active");
+                }
+            });
+        }
+
+        function selectItem(liEl) {
+            const id = liEl.dataset.id;
+            const name = liEl.dataset.name;
+            
+            hiddenInput.value = id;
+            inputEl.value = name;
+            menu.style.display = "none";
+            activeIdx = -1;
+            
+            if (onSelectCallback) {
+                onSelectCallback(id, name);
+            }
+        }
+
+        function renderSuggestions(query) {
+            activeIdx = -1;
+            menu.innerHTML = "";
+            if (document.querySelector(".modal.show")) {
+                menu.style.display = "none";
+                return;
+            }
+            const q = query.trim().toLowerCase();
+            let filtered = dataset.filter(item => {
+                if (!q) return true;
+                if (item._searchIndex) return item._searchIndex.includes(q);
+                return (item.name || "").toLowerCase().includes(q);
+            });
+
+            // Maintain strict sorted order: prefix matches first, then alphabetical A-Z
+            filtered.sort((a, b) => {
+                const aName = (a.name || '').toLowerCase();
+                const bName = (b.name || '').toLowerCase();
+                if (q) {
+                    const aStarts = aName.startsWith(q);
+                    const bStarts = bName.startsWith(q);
+                    if (aStarts && !bStarts) return -1;
+                    if (!aStarts && bStarts) return 1;
+                }
+                return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true });
+            });
+
+            filtered = filtered.slice(0, 40);
+
+            if (filtered.length > 0) {
+                filtered.forEach(item => {
+                    const li = document.createElement("li");
+                    li.dataset.id = item.id;
+                    li.dataset.name = item.name + (item.pack ? ` (${item.pack})` : (item.city ? ` (${item.city})` : ''));
+                    if (item.isProduct) {
+                        const product = productCatalog[item.id] || {};
+                        const rawStock = product.stock !== undefined ? product.stock : (item.stock || 0);
+                        const stockVal = parseFloat(rawStock || 0);
+                        const dispStock = (stockVal % 1 === 0) ? stockVal.toFixed(0) : stockVal.toFixed(2);
+                        let stockBadgeClass = "bg-success-subtle text-success border border-success-subtle";
+                        let stockIcon = '<i class="bi bi-box-seam me-1"></i>';
+                        let stockLabel = `Stock: ${dispStock}`;
+                        if (stockVal <= 0) {
+                            stockBadgeClass = "bg-danger-subtle text-danger border border-danger-subtle";
+                            stockLabel = "Out of Stock (0)";
+                        } else if (stockVal <= 10) {
+                            stockBadgeClass = "bg-warning-subtle text-warning-emphasis border border-warning-subtle";
+                            stockLabel = `Low Stock: ${dispStock}`;
+                        }
+
+                        const schemeBadge = (product.schemeQty > 0 && product.schemeFree > 0)
+                            ? `<span class="badge bg-info-subtle text-info border border-info-subtle combo-scheme-badge" style="font-size: 0.72rem;">Scheme: ${product.schemeQty}+${product.schemeFree}</span>`
+                            : '';
+
+                        li.innerHTML = `
+                            <a class="dropdown-item py-2 px-3">
+                                <div class="d-flex justify-content-between align-items-center w-100">
+                                    <div class="d-flex align-items-center gap-2 overflow-hidden me-2">
+                                        <span class="combo-capsule-icon text-primary"><i class="bi bi-capsule"></i></span>
+                                        <strong class="combo-title text-dark fs-6 text-truncate">${item.name}</strong>
+                                        <span class="badge bg-light text-secondary border combo-pack-badge flex-shrink-0" style="font-size: 0.74rem; padding: 3px 8px;">${item.pack || '-'}</span>
+                                    </div>
+                                    <div class="combo-enter-hint d-none d-md-flex align-items-center flex-shrink-0">
+                                        <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.68rem;">Enter ↵</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center flex-wrap gap-2.5 mt-1 combo-meta-row" style="font-size: 0.82rem; padding-left: 20px;">
+                                    <span class="badge ${stockBadgeClass} combo-stock-badge fw-semibold" style="font-size: 0.74rem; padding: 3px 8px;">
+                                        ${stockIcon}${stockLabel}
+                                    </span>
+                                    <span class="combo-meta-label text-muted">MRP: <strong class="combo-mrp text-dark font-monospace">₹${(product.mrp || 0).toFixed(2)}</strong></span>
+                                    <span class="combo-divider text-muted">•</span>
+                                    <span class="combo-meta-label text-muted">Sale Rate: <strong class="combo-sale text-success fw-bold font-monospace fs-6">₹${(product.saleRate || 0).toFixed(2)}</strong></span>
+                                    <span class="combo-divider text-muted">•</span>
+                                    <span class="combo-meta-label text-muted">GST: <strong class="combo-gst text-dark">${product.gst ?? 0}%</strong></span>
+                                    ${schemeBadge}
+                                </div>
+                            </a>
+                        `;
+                    } else {
+                        // Customer List rendering with Address, Area, City, Mobile, DL, Dues
+                        const addressParts = [item.address, item.area, item.city].filter(Boolean).join(", ");
+                        const duesVal = parseFloat(item.outstanding || 0);
+                        const duesBadgeClass = duesVal > 0 
+                            ? "bg-danger-subtle text-danger border border-danger-subtle" 
+                            : "bg-success-subtle text-success border border-success-subtle";
+                        const duesLabel = duesVal > 0 ? `Dues: ₹${duesVal.toFixed(2)}` : 'No Dues';
+
+                        li.innerHTML = `
+                            <a class="dropdown-item py-2 px-3">
+                                <div class="d-flex justify-content-between align-items-center w-100">
+                                    <div class="d-flex align-items-center gap-2 overflow-hidden me-2">
+                                        <span class="combo-shop-icon text-primary"><i class="bi bi-shop"></i></span>
+                                        <strong class="combo-title text-dark fs-6 text-truncate">${item.name}</strong>
+                                        <span class="badge bg-light text-secondary border flex-shrink-0" style="font-size: 0.74rem;">${item.type || 'Retailer'}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                        <span class="badge ${duesBadgeClass} font-monospace" style="font-size: 0.75rem;">${duesLabel}</span>
+                                        <span class="badge bg-light text-muted border font-monospace d-none d-md-inline" style="font-size: 0.68rem;">Enter ↵</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center flex-wrap gap-2.5 mt-1 combo-cust-meta" style="font-size: 0.81rem; padding-left: 24px; color: #475569;">
+                                    ${addressParts ? `<span class="text-truncate" style="max-width: 320px;" title="${addressParts}"><i class="bi bi-geo-alt text-danger me-1"></i>${addressParts}</span>` : '<span class="text-muted fst-italic">No address listed</span>'}
+                                    ${item.mobile ? `<span>•</span><span><i class="bi bi-telephone text-success me-1"></i>${item.mobile}</span>` : ''}
+                                    ${item.dl ? `<span>•</span><span class="text-muted"><i class="bi bi-card-text text-info me-1"></i>DL: ${item.dl}</span>` : ''}
+                                </div>
+                            </a>
+                        `;
+                    }
+                    li.addEventListener("click", () => selectItem(li));
+                    menu.appendChild(li);
+                });
+            } else {
+                const li = document.createElement("li");
+                li.className = "text-muted p-3 text-center small";
+                li.textContent = "No matches found";
+                menu.appendChild(li);
+            }
+
+            const footerLi = document.createElement("li");
+            footerLi.className = "footer-item border-top mt-1";
+            footerLi.innerHTML = `<a class="dropdown-item text-primary fw-bold text-center py-2"><i class="bi bi-plus-lg"></i> Add New (F4)</a>`;
+            footerLi.addEventListener("click", () => {
+                menu.style.display = "none";
+                if (onAddCallback) onAddCallback();
+            });
+            menu.appendChild(footerLi);
+            menu.style.display = "block";
+        }
+    }
+
+    document.addEventListener('show.bs.modal', function () {
+        document.querySelectorAll('.combobox-menu').forEach(menu => menu.style.display = 'none');
+    });
+
+    // ==================== INVOICE ROW BUILDER ====================
+    let nextRowId = 0;
+
+    function addNewInvoiceRow() {
+        const tableBody = document.querySelector("#invoiceTable tbody");
+        const emptyRow = document.getElementById("emptyTableMessage");
+        if (emptyRow) emptyRow.remove();
+        const rowId = nextRowId++;
+
+        const rowHTML = `
+            <tr id="item-row-${rowId}">
+                <td>
+                    <div class="combobox-container">
+                        <input type="text" class="form-control billing-input combobox-input product-search-input" placeholder="Type Medicine..." required>
+                        <input type="hidden" name="product[]" class="select-product combobox-hidden-value" required>
+                        <ul class="combobox-menu shadow-sm"></ul>
+                    </div>
+                </td>
+                <td>
+                    <select name="batch[]" class="form-select billing-input select-batch" onchange="onBatchSelect(${rowId})" required>
+                        <option value="">Select Batch</option>
+                    </select>
+                </td>
+                <td>
+                    <input type="text" class="form-control billing-input text-center bg-light expiry-display" placeholder="MM/YY" readonly>
+                </td>
+                <td>
+                    <input type="text" class="form-control billing-input text-end bg-light mrp-display" placeholder="0.00" readonly>
+                </td>
+                <td>
+                    <div class="input-group input-group-sm rate-input-group">
+                        <input type="number" name="sale_rate[]" class="form-control billing-input text-end srate-input" step="0.01" min="0" placeholder="0.00" required oninput="calculateRowTotals(${rowId}); updateLiveMarginInspect(${rowId});">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split rate-picker-btn d-none px-1" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Rate (Rate A / Rate B / Rate C / MRP)">
+                            <span class="visually-hidden">Toggle Rate</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm rate-picker-menu" style="font-size: 0.8rem; min-width: 185px; z-index: 1050;">
+                        </ul>
+                    </div>
+                </td>
+                <td>
+                    <input type="number" name="quantity[]" class="form-control billing-input text-center qty-input" step="any" min="0.0001" value="1" required oninput="autoSplitMultiBatchFefo(${rowId}); calculateRowTotals(${rowId}); applyProductScheme(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td>
+                    <input type="number" name="free_quantity[]" class="form-control billing-input text-center free-input" step="any" min="0" value="0" oninput="autoSplitMultiBatchFefo(${rowId}); calculateRowTotals(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td>
+                    <input type="text" class="form-control billing-input text-center bg-light gst-display" value="12%" readonly>
+                    <input type="hidden" class="gst-input" value="12.00">
+                </td>
+                <td>
+                    <input type="number" name="discount_percentage[]" class="form-control billing-input text-center disc-input" step="0.01" min="0" max="100" value="0.00" oninput="calculateRowTotalsFromPct(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td>
+                    <input type="number" class="form-control billing-input text-center disc-amt-input" step="0.01" min="0" value="0.00" oninput="calculateRowTotalsFromAmt(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td class="text-end fw-semibold">
+                    ₹<span class="row-total">0.00</span>
+                    <input type="hidden" name="total_amount[]" class="row-total-input" value="0.00">
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="removeItemRow(${rowId})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        tableBody.insertAdjacentHTML('beforeend', rowHTML);
+
+        const row = document.getElementById(`item-row-${rowId}`);
+        const productSearchInput = row.querySelector(".product-search-input");
+        setupCombobox(
+            productSearchInput, 
+            productList, 
+            (id) => onProductSelect(rowId, id),
+            () => openProductModal(rowId)
+        );
+
+        bindRowFocusAndNavigation(rowId);
+        updateItemsCountBadge();
+    }
+
+    // Keyboard Event Handling for Navigation
+    const inputsInRow = [
+        "product-search-input",
+        "select-batch",
+        "srate-input",
+        "qty-input",
+        "free-input",
+        "disc-input",
+        "disc-amt-input"
+    ];
+
+    function bindRowFocusAndNavigation(rowId) {
+        const row = document.getElementById(`item-row-${rowId}`);
+        if (!row) return;
+
+        row.querySelectorAll("input, select").forEach(input => {
+            input.addEventListener("focus", () => {
+                document.querySelectorAll("#invoiceTable tbody tr").forEach(tr => {
+                    tr.classList.remove("active-row");
+                });
+                row.classList.add("active-row");
+                updateProductInspector(rowId);
+            });
+
+            input.addEventListener("keydown", (e) => {
+                const currentClass = inputsInRow.find(cls => input.classList.contains(cls));
+                if (!currentClass) return;
+
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const nextRow = row.nextElementSibling;
+                    if (nextRow) {
+                        const targetInput = nextRow.querySelector(`.${currentClass}`);
+                        if (targetInput) {
+                            targetInput.focus();
+                            if (targetInput.select) targetInput.select();
+                        }
+                    }
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const prevRow = row.previousElementSibling;
+                    if (prevRow) {
+                        const targetInput = prevRow.querySelector(`.${currentClass}`);
+                        if (targetInput) {
+                            targetInput.focus();
+                            if (targetInput.select) targetInput.select();
+                        }
+                    }
+                } else if (e.key === "Enter") {
+                    const container = input.closest(".combobox-container");
+                    if (container) {
+                        const menu = container.querySelector(".combobox-menu");
+                        if (menu && menu.style.display !== "none") {
+                            return; 
+                        }
+                    }
+
+                    e.preventDefault();
+                    const idx = inputsInRow.indexOf(currentClass);
+                    if (idx < inputsInRow.length - 1) {
+                        const nextClass = inputsInRow[idx + 1];
+                        const nextInput = row.querySelector(`.${nextClass}`);
+                        if (nextInput) {
+                            nextInput.focus();
+                            if (nextInput.select) nextInput.select();
+                        }
+                    } else {
+                        if (validateRow(rowId)) {
+                            addNewInvoiceRow();
+                            setTimeout(() => {
+                                const trs = document.querySelectorAll("#invoiceTable tbody tr");
+                                const nextTr = trs[trs.length - 1];
+                                if (nextTr) {
+                                    const nextInput = nextTr.querySelector(".product-search-input");
+                                    if (nextInput) nextInput.focus();
+                                }
+                            }, 50);
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    // Docked inspector updates
+    function clearProductInspector() {
+        const placeholder = document.getElementById("inspectorPlaceholder");
+        const content = document.getElementById("inspectorContent");
+        if (placeholder) placeholder.classList.remove("d-none");
+        if (content) content.classList.add("d-none");
+        const historyEl = document.getElementById("inspectSalesHistory");
+        if (historyEl) historyEl.innerHTML = "";
+        const nameEl = document.getElementById("inspectProductName");
+        if (nameEl) nameEl.textContent = "";
+        const packEl = document.getElementById("inspectProductPack");
+        if (packEl) packEl.textContent = "-";
+        const gstEl = document.getElementById("inspectProductGst");
+        if (gstEl) gstEl.textContent = "-";
+        const batchListEl = document.getElementById("inspectBatchList");
+        if (batchListEl) batchListEl.innerHTML = "";
+        const stockistEl = document.getElementById("inspectStockistMargin");
+        if (stockistEl) stockistEl.textContent = "₹0.00 (0%)";
+        const retailerEl = document.getElementById("inspectRetailerMargin");
+        if (retailerEl) retailerEl.textContent = "₹0.00 (0%)";
+    }
+
+    function updateProductInspector(rowId) {
+        if (rowId === null || rowId === undefined) {
+            clearProductInspector();
+            return;
+        }
+
+        const row = document.getElementById(`item-row-${rowId}`);
+        if (!row) {
+            clearProductInspector();
+            return;
+        }
+
+        const productId = row.querySelector(".select-product")?.value;
+        if (!productId || !productCatalog[productId]) {
+            clearProductInspector();
+            return;
+        }
+
+        showProductSalesHistory(productId);
+
+        const batchSelect = row.querySelector(".select-batch");
+        const currentBatchId = batchSelect ? batchSelect.value : null;
+        const batchListEl = document.getElementById("inspectBatchList");
+        if (batchListEl) {
+            batchListEl.innerHTML = "";
+
+            fetchProductBatches(productId, (batches) => {
+                if (batches.length === 0) {
+                    batchListEl.innerHTML = `<div class="text-muted text-center p-3 small">No stock batches found</div>`;
+                    return;
+                }
+
+                batches.forEach(b => {
+                    const isSelected = b.id == currentBatchId;
+                    const batchItem = document.createElement("a");
+                    batchItem.className = `list-group-item list-group-item-action border rounded-3 mb-2 p-2.5 ${isSelected ? 'active bg-primary text-white border-primary' : 'bg-white'}`;
+                    batchItem.style.cursor = "pointer";
+
+                    const daysLeft = Math.round((new Date(b.expiry_real) - new Date()) / (1000 * 60 * 60 * 24));
+                    let expiryBadge = `<span class="badge bg-light text-dark border small">Exp: ${b.expiry_mask}</span>`;
+                    if (daysLeft <= 90) {
+                        expiryBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle small">Exp: ${b.expiry_mask}</span>`;
+                    }
+
+                    let stockBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Stock: ${b.quantity}</span>`;
+                    if (b.is_expired) {
+                        stockBadge = `<span class="badge bg-danger text-white rounded-pill"><i class="bi bi-slash-circle me-1"></i>EXPIRED</span>`;
+                    } else if (b.quantity <= 10) {
+                        stockBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill">Low: ${b.quantity}</span>`;
+                    }
+
+                    batchItem.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold ${b.is_expired ? 'text-danger' : (isSelected ? 'text-white' : 'text-dark')}">${b.batch_number}</span>
+                            ${stockBadge}
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center text-muted small" style="font-size: 0.8rem;">
+                            <span class="${isSelected ? 'text-white-50' : ''}">MRP: ₹${parseFloat(b.mrp).toFixed(2)} | A: ₹${parseFloat(b.sale_rate).toFixed(2)} | B: ₹${parseFloat(b.wholesale_rate).toFixed(2)}${b.rate_c > 0 ? ' | C: ₹' + parseFloat(b.rate_c).toFixed(2) : ''}</span>
+                            ${expiryBadge}
+                        </div>
+                    `;
+
+                    batchItem.addEventListener("click", () => {
+                        if (b.is_expired) {
+                            showToast("⚠️ Pharma Compliance Violation: Expired medicine cannot be sold!", "danger");
+                            return;
+                        }
+                        if (batchSelect) {
+                            batchSelect.value = b.id;
+                            onBatchSelect(rowId);
+                            updateProductInspector(rowId);
+                        }
+                    });
+
+                    batchListEl.appendChild(batchItem);
+                });
+            });
+        }
+
+        // Margins display
+        const mrpEl = row.querySelector(".mrp-display");
+        const srateEl = row.querySelector(".srate-input");
+        const qtyEl = row.querySelector(".qty-input");
+        const mrp = mrpEl ? (parseFloat(mrpEl.value) || 0) : 0;
+        const srate = srateEl ? (parseFloat(srateEl.value) || 0) : 0;
+        const qty = qtyEl ? (parseInt(qtyEl.value) || 0) : 0;
+
+        let purchaseRate = 0;
+        if (batchSelect && batchSelect.selectedIndex >= 0) {
+            const selectedOption = batchSelect.options[batchSelect.selectedIndex];
+            if (selectedOption && selectedOption.value) {
+                const batchId = selectedOption.value;
+                const currentProductBatches = batchCache[productId] || [];
+                const batchObj = currentProductBatches.find(b => b.id == batchId);
+                if (batchObj) {
+                    purchaseRate = batchObj.purchase_rate || 0;
+                }
+            }
+        }
+        if (purchaseRate === 0) {
+            purchaseRate = srate * 0.85; 
+        }
+
+        const stockistProfit = srate - purchaseRate;
+        const retailerProfit = mrp - srate;
+        
+        let stockistMargin = 0;
+        let retailerMargin = 0;
+        if (srate > 0) stockistMargin = (stockistProfit / srate) * 100;
+        if (mrp > 0) retailerMargin = (retailerProfit / mrp) * 100;
+
+        const stockistEl = document.getElementById("inspectStockistMargin");
+        const retailerEl = document.getElementById("inspectRetailerMargin");
+        if (stockistEl) stockistEl.textContent = `₹${(stockistProfit * qty).toFixed(2)} (${stockistMargin.toFixed(1)}%)`;
+        if (retailerEl) retailerEl.textContent = `₹${(retailerProfit * qty).toFixed(2)} (${retailerMargin.toFixed(1)}%)`;
+    }
+
+    function loadProductSalesHistory(productId) {
+        const historyEl = document.getElementById("inspectSalesHistory");
+        if (!historyEl) return;
+        historyEl.innerHTML = `<div class="text-muted text-center py-2">Loading sales history...</div>`;
+        fetch(`/api/product/${productId}/sales-history/`)
+            .then(res => res.json())
+            .then(history => {
+                if (!history.length) {
+                    historyEl.innerHTML = `<div class="text-muted text-center py-2">No previous sales found</div>`;
+                    return;
+                }
+                historyEl.innerHTML = `<table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.82rem;">
+                    <thead style="background-color: #ccfbf1; color: #134e4a;"><tr>
+                        <th>Customer</th><th>Product</th><th>Qty</th><th>Batch</th><th>Rate</th><th>MRP</th>
+                    </tr></thead><tbody>${history.map(sale => `
+                        <tr><td class="fw-semibold">${sale.customer_name}</td><td>${sale.product_name}</td><td>${sale.quantity}</td><td>${sale.batch_number}</td><td class="fw-bold" style="color: #0f766e;">₹${sale.sale_rate.toFixed(2)}</td><td>₹${sale.mrp.toFixed(2)}</td></tr>
+                    `).join("")}</tbody></table>`;
+            })
+            .catch(() => {
+                historyEl.innerHTML = `<div class="text-danger text-center py-2">Sales history unavailable</div>`;
+            });
+    }
+
+    function showProductSalesHistory(productId) {
+        if (!productId || !productCatalog[productId]) {
+            clearProductInspector();
+            return;
+        }
+        const placeholder = document.getElementById("inspectorPlaceholder");
+        const content = document.getElementById("inspectorContent");
+        if (!placeholder || !content) return;
+
+        const product = productCatalog[productId];
+        placeholder.classList.add("d-none");
+        content.classList.remove("d-none");
+        const nameEl = document.getElementById("inspectProductName");
+        const packEl = document.getElementById("inspectProductPack");
+        const gstEl = document.getElementById("inspectProductGst");
+        if (nameEl) nameEl.textContent = product.name;
+        if (packEl) packEl.textContent = product.pack || '-';
+        if (gstEl) gstEl.textContent = product.gst;
+        loadProductSalesHistory(productId);
+    }
+
+    function updateLiveMarginInspect(id) {
+        updateProductInspector(id);
+    }
+
+    function showFefoBatchModal(rowId, productId, batches) {
+        const product = productCatalog[productId];
+        document.getElementById("fefoProductName").textContent = product ? product.name : "Product Batches";
+        document.getElementById("fefoProductDetails").textContent = product ? `Pack: ${product.pack} | GST: ${product.gst}%` : "";
+        
+        const tbody = document.getElementById("fefoBatchTableBody");
+        tbody.innerHTML = "";
+        
+        if (!batches || batches.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-muted py-4"><i class="bi bi-exclamation-circle text-warning me-2 fs-5"></i>No active stock batches found for this product.</td></tr>`;
+        } else {
+            // Find first valid (non-expired) batch for FEFO recommendation
+            const firstValidBatch = batches.find(b => !b.is_expired && b.quantity > 0);
+
+            batches.forEach((b) => {
+                const isExpired = Boolean(b.is_expired);
+                const isRecommended = firstValidBatch && (b.id === firstValidBatch.id);
+                const tr = document.createElement("tr");
+                if (isExpired) {
+                    tr.className = "table-danger opacity-75";
+                    tr.style.cursor = "not-allowed";
+                } else {
+                    tr.className = isRecommended ? "table-success fw-semibold cursor-pointer" : "cursor-pointer";
+                    tr.setAttribute("tabindex", "0");
+                    tr.style.cursor = "pointer";
+                }
+                
+                const sRate = parseFloat(b.sale_rate) || 0;
+                const wRate = parseFloat(b.wholesale_rate) || 0;
+                const rRateC = parseFloat(b.rate_c) || 0;
+                const mrpVal = parseFloat(b.mrp) || 0;
+                
+                tr.innerHTML = `
+                    <td>
+                        <span class="fw-bold ${isExpired ? 'text-danger' : 'text-dark'}">${b.batch_number}</span>
+                        ${isExpired ? '<span class="badge bg-danger ms-2" style="font-size: 0.7rem;"><i class="bi bi-slash-circle me-1"></i>EXPIRED</span>' : (isRecommended ? '<span class="badge bg-success ms-2" style="font-size: 0.7rem;"><i class="bi bi-star-fill me-1"></i>FEFO Pick</span>' : '')}
+                    </td>
+                    <td>
+                        <span class="badge ${isExpired ? 'bg-danger text-white' : 'bg-light text-dark border'} font-monospace px-2 py-1 fs-6">${b.expiry_mask}</span>
+                    </td>
+                    <td>₹${mrpVal.toFixed(2)}</td>
+                    <td class="fw-bold text-primary">₹${sRate.toFixed(2)}</td>
+                    <td class="fw-bold text-info">₹${wRate.toFixed(2)}</td>
+                    <td class="fw-bold text-success">${rRateC > 0 ? '₹' + rRateC.toFixed(2) : '-'}</td>
+                    <td>
+                        <span class="badge ${isExpired ? 'bg-danger-subtle text-danger border border-danger-subtle' : (b.quantity > 5 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning border border-warning-subtle')} rounded-pill px-2 py-1 font-monospace fs-6">
+                            ${b.quantity}
+                        </span>
+                    </td>
+                    <td>
+                        ${isExpired ? 
+                            '<button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1 disabled" title="Cannot sell expired medicine"><i class="bi bi-ban me-1"></i>Cannot Sell</button>' : 
+                            '<button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1">Select <i class="bi bi-arrow-right-short"></i></button>'
+                        }
+                    </td>
+                `;
+                
+                const selectBatchAction = () => {
+                    if (b.is_expired) {
+                        showToast("⚠️ Pharma Compliance Violation: Expired medicine cannot be sold!", "danger");
+                        return;
+                    }
+                    if (rowId === 'entryBar') {
+                        const batchSelect = document.getElementById("entryBatchSelect");
+                        if (batchSelect) {
+                            batchSelect.value = b.id;
+                            onEntryBarBatchChange();
+                        }
+                        const fefoModalEl = document.getElementById('fefoBatchModal');
+                        const modalInstance = bootstrap.Modal.getInstance(fefoModalEl);
+                        if (modalInstance) modalInstance.hide();
+                        
+                        setTimeout(() => {
+                            const qtyInput = document.getElementById("entryQty");
+                            if (qtyInput) {
+                                qtyInput.focus();
+                                if (qtyInput.select) qtyInput.select();
+                            }
+                        }, 200);
+                        return;
+                    }
+
+                    const row = document.getElementById(`item-row-${rowId}`);
+                    if (row) {
+                        const batchSelect = row.querySelector(".select-batch");
+                        batchSelect.value = b.id;
+                        onBatchSelect(rowId);
+                        
+                        const fefoModalEl = document.getElementById('fefoBatchModal');
+                        const modalInstance = bootstrap.Modal.getInstance(fefoModalEl);
+                        if (modalInstance) modalInstance.hide();
+                        
+                        setTimeout(() => {
+                            const qtyInput = row.querySelector(".qty-input");
+                            if (qtyInput) {
+                                qtyInput.focus();
+                                qtyInput.select();
+                            }
+                        }, 200);
+                    }
+                };
+                
+                tr.addEventListener("click", selectBatchAction);
+                tr.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectBatchAction();
+                    } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        const nextTr = tr.nextElementSibling;
+                        if (nextTr && nextTr.tagName === "TR") {
+                            nextTr.focus();
+                        }
+                    } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        const prevTr = tr.previousElementSibling;
+                        if (prevTr && prevTr.tagName === "TR") {
+                            prevTr.focus();
+                        }
+                    }
+                });
+                tbody.appendChild(tr);
+            });
+        }
+        
+        const fefoModal = new bootstrap.Modal(document.getElementById('fefoBatchModal'));
+        fefoModal.show();
+        
+        document.getElementById('fefoBatchModal').addEventListener('shown.bs.modal', function () {
+            const firstTr = tbody.querySelector("tr");
+            if (firstTr) firstTr.focus();
+        }, { once: true });
+    }
+
+    function onProductSelect(id, selectedProdId) {
+        const row = document.getElementById(`item-row-${id}`);
+        const batchSelect = row.querySelector(".select-batch");
+        const gstInput = row.querySelector(".gst-input");
+        const gstDisplay = row.querySelector(".gst-display");
+        
+        row.querySelector(".expiry-display").value = "";
+        row.querySelector(".mrp-display").value = "";
+        row.querySelector(".srate-input").value = "";
+        row.querySelector(".qty-input").value = 1;
+        row.querySelector(".free-input").value = 0;
+        
+        if (!selectedProdId) {
+            batchSelect.innerHTML = `<option value="">Select Batch</option>`;
+            calculateRowTotals(id);
+            updateProductInspector(id);
+            return;
+        }
+
+        const product = productCatalog[selectedProdId];
+        gstInput.value = product.gst;
+        gstDisplay.value = product.gst + "%";
+
+        fetchProductBatches(selectedProdId, (batches) => {
+            let options = `<option value="">Select Batch</option>`;
+            let unitsPerStrip = 1;
+            batches.forEach(b => {
+                unitsPerStrip = b.units_per_strip || 1;
+                if (b.is_expired) {
+                    options += `<option value="${b.id}" disabled style="color: #dc2626;" data-expired="true" data-mrp="${b.mrp}" data-srate="${b.sale_rate}" data-wholesalerate="${b.wholesale_rate}" data-ratec="${b.rate_c || 0}" data-exp="${b.expiry_mask}" data-stock="${b.quantity}" data-unitsperstrip="${b.units_per_strip}">⛔ ${b.batch_number} (EXPIRED: ${b.expiry_mask} - CANNOT SELL) [Stock: ${b.quantity}]</option>`;
+                } else {
+                    options += `<option value="${b.id}" data-mrp="${b.mrp}" data-srate="${b.sale_rate}" data-wholesalerate="${b.wholesale_rate}" data-ratec="${b.rate_c || 0}" data-exp="${b.expiry_mask}" data-stock="${b.quantity}" data-unitsperstrip="${b.units_per_strip}">${b.batch_number} (Exp: ${b.expiry_mask}) [Stock: ${b.quantity}]</option>`;
+                }
+            });
+            batchSelect.innerHTML = options;
+            row.dataset.unitsPerStrip = unitsPerStrip;
+            updateRowQuantityPlaceholder(id);
+            
+            if (batches.length === 0) {
+                showToast("No active stock batches found for this product!", "warning");
+            } else {
+                showFefoBatchModal(id, selectedProdId, batches);
+            }
+            updateProductInspector(id);
+        });
+    }
+
+    function autoSplitMultiBatchFefo(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return true;
+        const productId = row.querySelector(".select-product").value;
+        const batchSelect = row.querySelector(".select-batch");
+        const qtyInput = row.querySelector(".qty-input");
+        const freeInput = row.querySelector(".free-input");
+        
+        if (!productId || !batchSelect || !batchSelect.value) return true;
+        
+        const selectedOption = batchSelect.options[batchSelect.selectedIndex];
+        if (!selectedOption || selectedOption.dataset.stock === undefined) return true;
+        
+        const stockAvailable = parseFloat(selectedOption.dataset.stock) || 0;
+        let qty = parseFloat(qtyInput.value) || 0;
+        let free = parseFloat(freeInput.value) || 0;
+        let totalRequested = qty + free;
+        
+        if (totalRequested > stockAvailable) {
+            const availableBatches = batchCache[productId] || [];
+            const currentBatchId = selectedOption.value;
+            const unusedBatches = availableBatches.filter(b => b.id != currentBatchId && b.quantity > 0 && !b.is_expired);
+            
+            if (unusedBatches.length > 0) {
+                const currentBatchNo = selectedOption.text.split(' ')[0] || 'Batch 1';
+                let remainingToAllocate = totalRequested - stockAvailable;
+                
+                let maxCurrentQty = Math.max(0, stockAvailable - free);
+                qtyInput.value = maxCurrentQty;
+                calculateRowTotals(id);
+                
+                const nextBatch = unusedBatches[0];
+                const allocateNext = Math.min(remainingToAllocate, nextBatch.quantity);
+                
+                addNewInvoiceRow();
+                const trs = document.querySelectorAll("#invoiceTable tbody tr");
+                const newRow = trs[trs.length - 1];
+                const newRowId = newRow.id.replace("item-row-", "");
+                
+                const productObj = productCatalog[productId];
+                newRow.querySelector(".select-product").value = productId;
+                newRow.querySelector(".product-search-input").value = productObj.name + ` (${productObj.pack})`;
+                
+                fetchProductBatches(productId, (batches) => {
+                    const newBatchSelect = newRow.querySelector(".select-batch");
+                    batches.forEach(b => {
+                        const opt = new Option(`${b.batch_number} (Exp: ${b.expiry_mask}) [Stock: ${b.quantity}]`, b.id);
+                        Object.assign(opt.dataset, { stock: b.quantity, mrp: b.mrp, srate: b.sale_rate, wholesalerate: b.wholesale_rate, ratec: b.rate_c || 0, exp: b.expiry_mask });
+                        if (b.is_expired) { opt.disabled = true; opt.dataset.expired = "true"; }
+                        newBatchSelect.add(opt);
+                    });
+                    newRow.querySelector(".gst-input").value = productObj.gst;
+                    newRow.querySelector(".gst-display").value = productObj.gst + "%";
+                    newBatchSelect.value = nextBatch.id;
+                    newRow.querySelector(".qty-input").value = allocateNext;
+                    onBatchSelect(newRowId);
+                    
+                    showToast(`✨ Auto FEFO Split: ${maxCurrentQty} strips in ${currentBatchNo}, ${allocateNext} strips in Batch ${nextBatch.batch_number}`, "info");
+                });
+                return true;
+            } else {
+                showToast(`⚠️ Stock Limit Exceeded! Maximum available stock across all batches is ${stockAvailable}`, "danger");
+                let maxQty = Math.max(0, stockAvailable - free);
+                qtyInput.value = maxQty;
+                qtyInput.classList.add("is-invalid");
+                setTimeout(() => qtyInput.classList.remove("is-invalid"), 2500);
+                calculateRowTotals(id);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function validateQuantityStock(id) {
+        return autoSplitMultiBatchFefo(id);
+    }
+
+    function setupRowRatePicker(id, srate, wrate, ratec, mrp, selectedRate) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return;
+        const pickerBtn = row.querySelector(".rate-picker-btn");
+        const pickerMenu = row.querySelector(".rate-picker-menu");
+        if (!pickerBtn || !pickerMenu) return;
+
+        const rateOptions = [];
+        if (srate > 0) rateOptions.push({ key: 'A', name: 'Rate A (S. Rate)', value: srate, badge: 'bg-primary' });
+        if (wrate > 0) rateOptions.push({ key: 'B', name: 'Rate B (W. Rate)', value: wrate, badge: 'bg-info text-dark' });
+        if (ratec > 0) rateOptions.push({ key: 'C', name: 'Rate C (Spl Rate)', value: ratec, badge: 'bg-success' });
+        if (mrp > 0) rateOptions.push({ key: 'MRP', name: 'MRP', value: mrp, badge: 'bg-secondary' });
+
+        const distinctValues = new Set(rateOptions.map(r => r.value.toFixed(2)));
+        if (distinctValues.size > 1) {
+            pickerBtn.classList.remove("d-none");
+            let menuHtml = `<li class="dropdown-header py-1 text-uppercase fw-bold text-muted" style="font-size: 0.68rem; letter-spacing: 0.5px;">Choose Selling Rate</li>`;
+            rateOptions.forEach(r => {
+                const isActive = Math.abs(r.value - selectedRate) < 0.001;
+                menuHtml += `
+                    <li>
+                        <a class="dropdown-item d-flex justify-content-between align-items-center py-1.5 px-2.5 ${isActive ? 'active fw-bold' : ''}" 
+                           href="javascript:void(0)" 
+                           data-rate-key="${r.key}"
+                           onclick="setRowRate(${id}, ${r.value}, '${r.key}')">
+                            <span><span class="badge ${r.badge} me-1.5" style="font-size: 0.68rem;">${r.key}</span> ${r.name}</span>
+                            <span class="fw-bold ms-2">₹${r.value.toFixed(2)}</span>
+                        </a>
+                    </li>
+                `;
+            });
+            pickerMenu.innerHTML = menuHtml;
+        } else {
+            pickerBtn.classList.add("d-none");
+            pickerMenu.innerHTML = "";
+        }
+    }
+
+    function setRowRate(id, rateVal, rateKey) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return;
+        const input = row.querySelector(".srate-input");
+        if (input) {
+            input.value = parseFloat(rateVal).toFixed(2);
+            input.classList.add("bg-warning-subtle");
+            setTimeout(() => input.classList.remove("bg-warning-subtle"), 800);
+        }
+        const menu = row.querySelector(".rate-picker-menu");
+        if (menu) {
+            menu.querySelectorAll(".dropdown-item").forEach(item => {
+                if (item.getAttribute("data-rate-key") === rateKey) {
+                    item.classList.add("active", "fw-bold");
+                } else {
+                    item.classList.remove("active", "fw-bold");
+                }
+            });
+        }
+        calculateRowTotals(id);
+        updateLiveMarginInspect(id);
+    }
+
+    function onBatchSelect(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        const batchSelect = row.querySelector(".select-batch");
+        const selectedOption = batchSelect.options[batchSelect.selectedIndex];
+        
+        if (selectedOption && selectedOption.value) {
+            if (selectedOption.dataset.expired === "true") {
+                showToast("⚠️ Pharma Compliance Violation: Expired medicine cannot be sold!", "danger");
+                batchSelect.value = "";
+                row.querySelector(".expiry-display").value = "";
+                row.querySelector(".mrp-display").value = "";
+                row.querySelector(".srate-input").value = "";
+                calculateRowTotals(id);
+                return;
+            }
+            row.querySelector(".expiry-display").value = selectedOption.dataset.exp || "";
+            const mrpVal = parseFloat(selectedOption.dataset.mrp) || 0;
+            row.querySelector(".mrp-display").value = mrpVal.toFixed(2);
+            
+            const customerType = document.getElementById("customerSelect").dataset.type || 'Retailer';
+            const srateVal = parseFloat(selectedOption.dataset.srate) || 0;
+            const wrateVal = parseFloat(selectedOption.dataset.wholesalerate) || 0;
+            const ratecVal = parseFloat(selectedOption.dataset.ratec) || 0;
+            
+            // Default to S. Rate (Rate A) as per specification, or Wholesale Rate if Wholesaler
+            let rate = 0;
+            if (customerType === 'Wholesaler' && wrateVal > 0) {
+                rate = wrateVal;
+            } else if (srateVal > 0) {
+                rate = srateVal;
+            } else if (mrpVal > 0) {
+                rate = mrpVal;
+            }
+            row.querySelector(".srate-input").value = rate.toFixed(2);
+            
+            // Set up rate switcher dropdown if multiple rates exist
+            setupRowRatePicker(id, srateVal, wrateVal, ratecVal, mrpVal, rate);
+        } else {
+            const pickerBtn = row.querySelector(".rate-picker-btn");
+            if (pickerBtn) pickerBtn.classList.add("d-none");
+        }
+        validateQuantityStock(id);
+        calculateRowTotals(id);
+        applyProductScheme(id);
+        updateLiveMarginInspect(id);
+    }
+
+    function updateAllRowPrices() {
+        document.querySelectorAll("#invoiceTable tbody tr").forEach(row => {
+            const rowId = row.id.split("-").pop();
+            const batchSelect = row.querySelector(".select-batch");
+            if (batchSelect && batchSelect.value) {
+                onBatchSelect(rowId);
+            }
+        });
+    }
+
+    function applyProductScheme(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        const productId = row.querySelector(".select-product").value;
+        const qty = parseInt(row.querySelector(".qty-input").value) || 0;
+        
+        if (productId && productCatalog[productId]) {
+            const product = productCatalog[productId];
+            if (product.schemeQty > 0 && product.schemeFree > 0) {
+                const freeCount = Math.floor(qty / product.schemeQty) * product.schemeFree;
+                row.querySelector(".free-input").value = freeCount;
+            }
+        }
+        calculateRowTotals(id);
+    }
+
+    function isRetailModeActive() {
+        const modeRetail = document.getElementById("modeRetail");
+        return modeRetail ? modeRetail.checked : false;
+    }
+
+    function toggleBillingMode(isRetail) {
+        const customerSearch = document.getElementById("customerSearch");
+        const customerSelect = document.getElementById("customerSelect");
+        const customerSelectCol = document.getElementById("customerSelectCol");
+        const retailDetailsRow = document.getElementById("retailDetailsRow");
+        const patientNameInput = document.getElementById("patientNameInput");
+        
+        if (isRetail) {
+            // Retail Mode B2C
+            if (customerSelectCol) customerSelectCol.style.display = "none";
+            if (customerSearch) customerSearch.removeAttribute("required");
+            if (customerSelect) {
+                customerSelect.removeAttribute("required");
+                customerSelect.value = "";
+            }
+            if (customerSearch) customerSearch.value = "";
+            
+            if (retailDetailsRow) retailDetailsRow.style.display = "flex";
+            if (patientNameInput) patientNameInput.setAttribute("required", "required");
+        } else {
+            // Wholesale Mode B2B
+            if (customerSelectCol) customerSelectCol.style.display = "block";
+            if (customerSearch) customerSearch.setAttribute("required", "required");
+            if (customerSelect) customerSelect.setAttribute("required", "required");
+            
+            if (retailDetailsRow) retailDetailsRow.style.display = "none";
+            if (patientNameInput) {
+                patientNameInput.removeAttribute("required");
+                patientNameInput.value = "";
+            }
+            const patientMobileInput = document.getElementById("patientMobileInput");
+            const doctorNameInput = document.getElementById("doctorNameInput");
+            if (patientMobileInput) patientMobileInput.value = "";
+            if (doctorNameInput) doctorNameInput.value = "";
+        }
+
+        document.querySelectorAll("#invoiceTable tbody tr[id^='item-row-']").forEach(row => {
+            const rowId = row.id.split("-").pop();
+            updateRowQuantityPlaceholder(rowId);
+            calculateRowTotals(rowId);
+        });
+    }
+
+    function updateRowQuantityPlaceholder(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return;
+        const qtyInput = row.querySelector(".qty-input");
+        const freeInput = row.querySelector(".free-input");
+        
+        if (isRetailModeActive()) {
+            qtyInput.placeholder = "Loose";
+            freeInput.placeholder = "Loose";
+        } else {
+            qtyInput.placeholder = "Strips";
+            freeInput.placeholder = "Strips";
+        }
+    }
+
+    function calculateRowTotalsFromPct(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return;
+        const qty = parseFloat(row.querySelector(".qty-input").value) || 0;
+        const saleRate = parseFloat(row.querySelector(".srate-input").value) || 0;
+        const discountPct = parseFloat(row.querySelector(".disc-input").value) || 0;
+        
+        let baseTaxable = 0;
+        if (isRetailModeActive()) {
+            const conversionFactor = parseInt(row.dataset.unitsPerStrip) || 1;
+            baseTaxable = qty * (saleRate / conversionFactor);
+        } else {
+            baseTaxable = qty * saleRate;
+        }
+        const discountAmount = baseTaxable * (discountPct / 100);
+        
+        row.querySelector(".disc-amt-input").value = discountAmount.toFixed(2);
+        calculateRowTotals(id);
+    }
+
+    function calculateRowTotalsFromAmt(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return;
+        const qty = parseFloat(row.querySelector(".qty-input").value) || 0;
+        const saleRate = parseFloat(row.querySelector(".srate-input").value) || 0;
+        const discountAmount = parseFloat(row.querySelector(".disc-amt-input").value) || 0;
+        
+        let baseTaxable = 0;
+        if (isRetailModeActive()) {
+            const conversionFactor = parseInt(row.dataset.unitsPerStrip) || 1;
+            baseTaxable = qty * (saleRate / conversionFactor);
+        } else {
+            baseTaxable = qty * saleRate;
+        }
+        let discountPct = 0;
+        if (baseTaxable > 0) {
+            discountPct = (discountAmount / baseTaxable) * 100;
+        }
+        
+        row.querySelector(".disc-input").value = discountPct.toFixed(2);
+        calculateRowTotals(id);
+    }
+
+    function calculateRowTotals(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return;
+        const qty = parseFloat(row.querySelector(".qty-input").value) || 0;
+        const saleRate = parseFloat(row.querySelector(".srate-input").value) || 0;
+        const discountPct = parseFloat(row.querySelector(".disc-input").value) || 0;
+        const gstPct = parseFloat(row.querySelector(".gst-input").value) || 0;
+        
+        let baseTaxable = 0;
+        if (isRetailModeActive()) {
+            const conversionFactor = parseInt(row.dataset.unitsPerStrip) || 1;
+            baseTaxable = qty * (saleRate / conversionFactor);
+        } else {
+            baseTaxable = qty * saleRate;
+        }
+        const discountAmount = baseTaxable * (discountPct / 100);
+        const taxableAfterDiscount = baseTaxable - discountAmount;
+        const gstAmount = taxableAfterDiscount * (gstPct / 100);
+        const finalRowTotal = taxableAfterDiscount + gstAmount;
+        
+        row.querySelector(".row-total").textContent = finalRowTotal.toFixed(2);
+        row.querySelector(".row-total-input").value = finalRowTotal.toFixed(2);
+        
+        row.dataset.taxable = taxableAfterDiscount.toFixed(2);
+        row.dataset.discount = discountAmount.toFixed(2);
+        row.dataset.gst = gstAmount.toFixed(2);
+        row.dataset.total = finalRowTotal.toFixed(2);
+        
+        recalculateInvoiceSummary();
+    }
+
+    function onBillDiscountPctChange() {
+        const pctInput = document.getElementById("billDiscountPct");
+        const pct = Math.min(100, Math.max(0, parseFloat(pctInput.value) || 0));
+        if (pct !== (parseFloat(pctInput.value) || 0)) {
+            pctInput.value = pct;
+        }
+        const totalVal = getInvoiceTotalBeforeBillDiscount();
+        const amt = totalVal * (pct / 100);
+        document.getElementById("billDiscountAmt").value = amt.toFixed(2);
+        recalculateInvoiceSummary("percentage");
+    }
+
+    function onBillDiscountAmtChange() {
+        const amountInput = document.getElementById("billDiscountAmt");
+        const totalVal = getInvoiceTotalBeforeBillDiscount();
+        const enteredAmount = Math.max(0, parseFloat(amountInput.value) || 0);
+        const amt = Math.min(totalVal, enteredAmount);
+        if (enteredAmount !== amt) {
+            amountInput.value = amt.toFixed(2);
+        }
+        const pct = totalVal > 0 ? (amt / totalVal) * 100 : 0;
+        document.getElementById("billDiscountPct").value = pct.toFixed(2);
+        recalculateInvoiceSummary("amount");
+    }
+
+    function getInvoiceTotalBeforeBillDiscount() {
+        let totalVal = 0;
+        document.querySelectorAll("#invoiceTable tbody tr").forEach(row => {
+            totalVal += parseFloat(row.dataset.total) || 0;
+        });
+        return totalVal;
+    }
+
+    function recalculateInvoiceSummary(discountSource = "") {
+        let grossTaxableTotal = 0;
+        let discountTotal = 0;
+        let gstTotal = 0;
+        let netPayable = 0;
+        
+        document.querySelectorAll("#invoiceTable tbody tr").forEach(row => {
+            grossTaxableTotal += parseFloat(row.dataset.taxable) || 0;
+            discountTotal += parseFloat(row.dataset.discount) || 0;
+            gstTotal += parseFloat(row.dataset.gst) || 0;
+            netPayable += parseFloat(row.dataset.total) || 0;
+        });
+
+        // Bill Discount (Discount on Total Bill)
+        const pct = parseFloat(document.getElementById("billDiscountPct").value) || 0;
+        if (pct > 0 && discountSource !== "amount") {
+            const amt = netPayable * (pct / 100);
+            document.getElementById("billDiscountAmt").value = amt.toFixed(2);
+        }
+        const billDiscountAmt = parseFloat(document.getElementById("billDiscountAmt").value) || 0;
+        const cnAdjustAmt = parseFloat(document.getElementById("cnAdjustInput") ? document.getElementById("cnAdjustInput").value : 0) || 0;
+
+        const appliedBillDiscount = Math.min(Math.max(0, billDiscountAmt), netPayable);
+        const billDiscountRatio = netPayable > 0 ? appliedBillDiscount / netPayable : 0;
+        const gstAfterBillDiscount = gstTotal * (1 - billDiscountRatio);
+        const finalNetPayable = Math.max(0, netPayable - appliedBillDiscount - cnAdjustAmt);
+        const totalCombinedDiscount = discountTotal + appliedBillDiscount;
+        
+        document.getElementById("summaryGross").textContent = grossTaxableTotal.toFixed(2);
+        document.getElementById("summaryDiscount").textContent = discountTotal.toFixed(2);
+        document.getElementById("summaryGst").textContent = gstAfterBillDiscount.toFixed(2);
+        
+        const halfGst = (gstAfterBillDiscount / 2).toFixed(2);
+        const tax1El = document.getElementById("summaryTax1");
+        const tax2El = document.getElementById("summaryTax2");
+        if (tax1El) tax1El.textContent = halfGst;
+        if (tax2El) tax2El.textContent = halfGst;
+
+        document.getElementById("summaryNet").textContent = finalNetPayable.toFixed(2);
+        
+        document.getElementById("inputGross").value = grossTaxableTotal.toFixed(2);
+        document.getElementById("inputDiscount").value = totalCombinedDiscount.toFixed(2);
+        document.getElementById("inputGst").value = gstAfterBillDiscount.toFixed(2);
+        document.getElementById("inputNet").value = finalNetPayable.toFixed(2);
+    }
+
+    function validateRow(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (!row) return false;
+        
+        const product = row.querySelector(".select-product").value;
+        if (!product) {
+            showToast("Product is required for row " + (parseInt(id) + 1), "danger");
+            row.querySelector(".product-search-input").focus();
+            return false;
+        }
+        
+        const batchSelect = row.querySelector(".select-batch");
+        if (!batchSelect.value) {
+            showToast("Batch selection is required for row " + (parseInt(id) + 1), "danger");
+            batchSelect.focus();
+            return false;
+        }
+        
+        const qty = parseInt(row.querySelector(".qty-input").value) || 0;
+        const free = parseInt(row.querySelector(".free-input").value) || 0;
+        const totalRequested = qty + free;
+        
+        const selectedOption = batchSelect.options[batchSelect.selectedIndex];
+        const batchId = batchSelect.value;
+        const cachedBatches = batchCache[product] || [];
+        const cachedBatch = cachedBatches.find(batch => String(batch.id) === String(batchId));
+
+        // Prefer the live batch record. The option's data-stock can be absent or stale
+        // after dropdown enhancement / dynamic option updates.
+        const optionStock = selectedOption && selectedOption.dataset.stock !== undefined
+            ? Number(selectedOption.dataset.stock)
+            : NaN;
+        const cachedStock = cachedBatch && cachedBatch.quantity !== undefined
+            ? Number(cachedBatch.quantity)
+            : NaN;
+        const stockAvailable = Number.isFinite(cachedStock)
+            ? cachedStock
+            : optionStock;
+
+        if (!Number.isFinite(stockAvailable)) {
+            showToast("Unable to verify stock for the selected batch. Please reselect the batch and try again.", "warning");
+            batchSelect.focus();
+            return false;
+        }
+
+        if (totalRequested > stockAvailable) {
+            showToast(`Insufficient stock for the selected batch. Available: ${stockAvailable} packs; requested: ${totalRequested} packs (row ${parseInt(id) + 1}). Please reduce the quantity or select another batch.`, "danger");
+            row.querySelector(".qty-input").focus();
+            return false;
+        }
+        
+        const saleRate = parseFloat(row.querySelector(".srate-input").value) || 0;
+        if (saleRate <= 0) {
+            showToast("Sale Rate must be greater than 0 for row " + (parseInt(id) + 1), "danger");
+            row.querySelector(".srate-input").focus();
+            return false;
+        }
+        
+        return true;
+    }
+
+    document.getElementById("invoiceForm").addEventListener("submit", function(e) {
+        const rows = document.querySelectorAll("#invoiceTable tbody tr[id^='item-row-']");
+        if (rows.length === 0) {
+            e.preventDefault();
+            showToast("Please add at least one item.", "danger");
+            return;
+        }
+        
+        for (let i = 0; i < rows.length; i++) {
+            const rowId = rows[i].id.replace("item-row-", "");
+            if (!validateRow(rowId)) {
+                e.preventDefault();
+                return;
+            }
+        }
+
+        const submitBtn = document.getElementById("submitBtn");
+        setTimeout(() => { if (!e.defaultPrevented) submitBtn.disabled = true; }, 0);
+    });
+    window.addEventListener("pageshow", () => { document.getElementById("submitBtn").disabled = false; });
+
+    // Enter must never save the bill by accident (field handlers run first and still move focus)
+    document.getElementById("invoiceForm").addEventListener("keydown", function(e) {
+        if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
+    });
+
+    document.addEventListener("keydown", function(e) {
+        if (e.key === "F2") {
+            e.preventDefault();
+            const entrySearch = document.getElementById("entryProdSearch");
+            if (entrySearch) {
+                entrySearch.focus();
+                if (entrySearch.select) entrySearch.select();
+            } else {
+                addNewInvoiceRow();
+            }
+        }
+        if (e.key === "F3" || (e.altKey && (e.key === "r" || e.key === "R"))) {
+            e.preventDefault();
+            toggleOrCycleEntryBarRate();
+        }
+        if (e.key === "F4") {
+            e.preventDefault();
+            openCustomerModal();
+        }
+        if (e.key === "F9" && !e.repeat) {
+            e.preventDefault();
+            const submitBtn = document.getElementById("submitBtn");
+            if (!document.querySelector(".modal.show") && !submitBtn.disabled) {
+                document.getElementById("invoiceForm").requestSubmit(submitBtn);
+            }
+        }
+    });
+
+    // ==================== FAST PRODUCT SEARCH & ENTRY BAR ENGINE ====================
+    let entryBarBatches = [];
+
+    function setupFastEntryBar() {
+        const inputEl = document.getElementById("entryProdSearch");
+        if (!inputEl) return;
+        
+        setupCombobox(
+            inputEl,
+            productList,
+            (id) => onEntryBarProductSelect(id),
+            () => openProductModal()
+        );
+
+        const entryChain = ["entryProdSearch", "entryBatchSelect", "entrySrate", "entryQty", "entryFree", "entryDiscPct"];
+        entryChain.forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    const container = el.closest(".combobox-container");
+                    if (container) {
+                        const menu = container.querySelector(".combobox-menu");
+                        if (menu && menu.style.display !== "none") return;
+                    }
+                    e.preventDefault();
+                    if (id === "entryDiscPct" || id === "entryFree") {
+                        addEntryBarItemToTable();
+                    } else {
+                        const currIdx = entryChain.indexOf(id);
+                        if (currIdx < entryChain.length - 1) {
+                            const nextEl = document.getElementById(entryChain[currIdx + 1]);
+                            if (nextEl) {
+                                nextEl.focus();
+                                if (nextEl.select) nextEl.select();
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    function onEntryBarProductSelect(productId) {
+        const badgeBar = document.getElementById("entryProdBadgeBar");
+        const packBadge = document.getElementById("entryPackBadge");
+        const stockBadge = document.getElementById("entryStockBadge");
+        const schemeBadge = document.getElementById("entrySchemeBadge");
+        const gstBadge = document.getElementById("entryGstBadge");
+        const batchSelect = document.getElementById("entryBatchSelect");
+
+        if (!productId || !productCatalog[productId]) {
+            if (badgeBar) badgeBar.classList.add("d-none");
+            batchSelect.innerHTML = `<option value="">Select Batch</option>`;
+            resetEntryBarFields();
+            return;
+        }
+
+        const product = productCatalog[productId];
+        showProductSalesHistory(productId);
+        if (badgeBar) badgeBar.classList.remove("d-none");
+        if (packBadge) packBadge.textContent = `Pack: ${product.pack || '-'}`;
+        if (gstBadge) gstBadge.textContent = `${product.gst}%`;
+
+        if (product.schemeQty > 0 && product.schemeFree > 0) {
+            if (schemeBadge) {
+                schemeBadge.style.display = "inline-block";
+                schemeBadge.textContent = `Scheme: ${product.schemeQty}+${product.schemeFree}`;
+            }
+        } else if (schemeBadge) {
+            schemeBadge.style.display = "none";
+        }
+
+        batchSelect.innerHTML = `<option value="">Loading Batches...</option>`;
+
+        fetchProductBatches(productId, (batches) => {
+            entryBarBatches = batches || [];
+            batchSelect.innerHTML = "";
+
+            if (entryBarBatches.length === 0) {
+                batchSelect.innerHTML = `<option value="">No Active Stock Batches</option>`;
+                if (stockBadge) {
+                    stockBadge.className = "badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-1.5 fs-6 fw-semibold";
+                    stockBadge.textContent = "Stock: 0";
+                }
+                resetEntryBarFields();
+                return;
+            }
+
+            let totalStock = 0;
+            let fefoBatchId = null;
+
+            entryBarBatches.forEach(b => {
+                const isExpired = Boolean(b.is_expired);
+                if (!isExpired) {
+                    totalStock += (b.quantity || 0);
+                    if (!fefoBatchId && b.quantity > 0) {
+                        fefoBatchId = b.id;
+                    }
+                }
+                const opt = document.createElement("option");
+                opt.value = b.id;
+                opt.dataset.stock = b.quantity;
+                opt.dataset.expiry = b.expiry_mask;
+                opt.dataset.mrp = b.mrp;
+                opt.dataset.saleRate = b.sale_rate;
+                opt.dataset.wholesaleRate = b.wholesale_rate;
+                opt.dataset.expired = isExpired ? "true" : "false";
+                if (isExpired) {
+                    opt.disabled = true;
+                    opt.style.color = "#dc2626";
+                    opt.textContent = `⛔ ${b.batch_number} (EXPIRED: ${b.expiry_mask} - CANNOT SELL) | Stock: ${b.quantity}`;
+                } else {
+                    opt.textContent = `${b.batch_number} (Exp: ${b.expiry_mask} | Stock: ${b.quantity})`;
+                }
+                batchSelect.appendChild(opt);
+            });
+
+            if (stockBadge) {
+                if (totalStock > 10) {
+                    stockBadge.className = "badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 fs-6 fw-semibold";
+                    stockBadge.textContent = `Sellable Stock: ${totalStock}`;
+                } else if (totalStock > 0) {
+                    stockBadge.className = "badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-1.5 fs-6 fw-semibold";
+                    stockBadge.textContent = `Low Stock: ${totalStock}`;
+                } else {
+                    stockBadge.className = "badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-1.5 fs-6 fw-semibold";
+                    stockBadge.textContent = `Out of Stock: 0`;
+                }
+            }
+
+            // FEFO Auto Pre-Select Valid Batch
+            if (fefoBatchId) {
+                batchSelect.value = fefoBatchId;
+            } else {
+                const firstValid = entryBarBatches.find(b => !b.is_expired);
+                batchSelect.value = firstValid ? firstValid.id : "";
+            }
+
+            onEntryBarBatchChange();
+
+            // Automatically open Keyboard FEFO Batch Selection Modal
+            showFefoBatchModal('entryBar', productId, entryBarBatches);
+        });
+    }
+
+    function setupEntryBarRatePicker(srate, wrate, ratec, mrp, selectedRate, activeKey) {
+        const pickerBtn = document.getElementById("entryRatePickerBtn");
+        const pickerMenu = document.getElementById("entryRatePickerMenu");
+        const pickerLabel = document.getElementById("entryRatePickerLabel");
+        const badge = document.getElementById("entryRateBadge");
+        if (!pickerBtn || !pickerMenu) return;
+
+        const rateOptions = [];
+        if (srate > 0) rateOptions.push({ key: 'A', name: 'Rate A (S. Rate)', value: srate, badgeClass: 'bg-primary text-white', btnClass: 'btn-primary' });
+        if (wrate > 0) rateOptions.push({ key: 'B', name: 'Rate B (W. Rate)', value: wrate, badgeClass: 'bg-info text-dark', btnClass: 'btn-info text-dark' });
+        if (ratec > 0) rateOptions.push({ key: 'C', name: 'Rate C (Spl Rate)', value: ratec, badgeClass: 'bg-success text-white', btnClass: 'btn-success text-white' });
+        if (mrp > 0) rateOptions.push({ key: 'MRP', name: 'MRP', value: mrp, badgeClass: 'bg-secondary text-white', btnClass: 'btn-secondary text-white' });
+
+        const distinctValues = new Set(rateOptions.map(r => r.value.toFixed(2)));
+        if (distinctValues.size > 1) {
+            pickerBtn.classList.remove("d-none");
+            if (badge) {
+                badge.classList.remove("d-none");
+                badge.textContent = `Rate ${activeKey} (F3)`;
+            }
+            if (pickerLabel) {
+                pickerLabel.textContent = `Rate ${activeKey}`;
+            }
+
+            const activeOpt = rateOptions.find(r => r.key === activeKey) || rateOptions[0];
+            pickerBtn.className = `btn btn-sm ${activeOpt.btnClass} dropdown-toggle px-2 fw-semibold d-flex align-items-center gap-1 shadow-sm`;
+
+            let menuHtml = `
+                <li class="dropdown-header py-1 text-uppercase fw-bold text-muted border-bottom mb-1" style="font-size: 0.68rem; letter-spacing: 0.5px;">
+                    Select Selling Rate <span class="badge bg-light text-muted border float-end">F3 / Alt+R</span>
+                </li>
+            `;
+            rateOptions.forEach(r => {
+                const isActive = Math.abs(r.value - selectedRate) < 0.001 || r.key === activeKey;
+                menuHtml += `
+                    <li>
+                        <a class="dropdown-item d-flex justify-content-between align-items-center py-2 px-3 ${isActive ? 'active fw-bold' : ''}" 
+                           href="javascript:void(0)" 
+                           data-rate-key="${r.key}"
+                           data-rate-value="${r.value}"
+                           data-btn-class="${r.btnClass}"
+                           onclick="setEntryBarRate(${r.value}, '${r.key}', '${r.btnClass}')">
+                            <span><span class="badge ${r.badgeClass} me-2 px-2 py-1" style="font-size: 0.72rem;">${r.key}</span> ${r.name}</span>
+                            <span class="fw-bold ms-3 fs-6">₹${r.value.toFixed(2)}</span>
+                        </a>
+                    </li>
+                `;
+            });
+            pickerMenu.innerHTML = menuHtml;
+        } else {
+            pickerBtn.classList.add("d-none");
+            if (badge) badge.classList.add("d-none");
+            pickerMenu.innerHTML = "";
+        }
+    }
+
+    function setEntryBarRate(rateVal, rateKey, btnClass) {
+        const input = document.getElementById("entrySrate");
+        if (input) {
+            input.value = parseFloat(rateVal).toFixed(2);
+            input.classList.add("bg-warning-subtle");
+            setTimeout(() => input.classList.remove("bg-warning-subtle"), 800);
+        }
+        const badge = document.getElementById("entryRateBadge");
+        if (badge) {
+            badge.classList.remove("d-none");
+            badge.textContent = `Rate ${rateKey} (F3)`;
+        }
+        const pickerLabel = document.getElementById("entryRatePickerLabel");
+        if (pickerLabel) {
+            pickerLabel.textContent = `Rate ${rateKey}`;
+        }
+        const pickerBtn = document.getElementById("entryRatePickerBtn");
+        if (pickerBtn && btnClass) {
+            pickerBtn.className = `btn btn-sm ${btnClass} dropdown-toggle px-2 fw-semibold d-flex align-items-center gap-1 shadow-sm`;
+        }
+        const menu = document.getElementById("entryRatePickerMenu");
+        if (menu) {
+            menu.querySelectorAll(".dropdown-item").forEach(item => {
+                if (item.getAttribute("data-rate-key") === rateKey) {
+                    item.classList.add("active", "fw-bold");
+                } else {
+                    item.classList.remove("active", "fw-bold");
+                }
+            });
+        }
+        recalcEntryBarTotals();
+        showToast(`Switched to Rate ${rateKey}: ₹${parseFloat(rateVal).toFixed(2)}`, "info");
+    }
+
+    function toggleOrCycleEntryBarRate() {
+        const pickerMenu = document.getElementById("entryRatePickerMenu");
+        if (!pickerMenu) return;
+        const items = pickerMenu.querySelectorAll(".dropdown-item");
+        if (items.length <= 1) return;
+
+        let currentIndex = -1;
+        items.forEach((item, idx) => {
+            if (item.classList.contains("active")) currentIndex = idx;
+        });
+
+        const nextIndex = (currentIndex + 1) % items.length;
+        items[nextIndex].click();
+    }
+
+    function onEntryBarBatchChange() {
+        const batchSelect = document.getElementById("entryBatchSelect");
+        const batchId = batchSelect.value;
+        const productId = document.getElementById("entryProdId").value;
+        if (!batchId || !productId) return;
+
+        const batches = batchCache[productId] || entryBarBatches || [];
+        const batchObj = batches.find(b => b.id == batchId);
+        if (!batchObj) return;
+
+        if (batchObj.is_expired) {
+            showToast("⚠️ Pharma Compliance Violation: This batch is EXPIRED and cannot be sold!", "danger");
+            batchSelect.value = "";
+            document.getElementById("entryExpiry").value = "";
+            document.getElementById("entryMrp").value = "";
+            document.getElementById("entrySrate").value = "";
+            return;
+        }
+
+        document.getElementById("entryExpiry").value = batchObj.expiry_mask || "";
+        const mrpVal = parseFloat(batchObj.mrp || 0);
+        document.getElementById("entryMrp").value = mrpVal.toFixed(2);
+
+        const customerType = document.getElementById("customerSelect").dataset.type || 'Retailer';
+        const srateVal = parseFloat(batchObj.sale_rate) || 0;
+        const wrateVal = parseFloat(batchObj.wholesale_rate) || 0;
+        const ratecVal = parseFloat(batchObj.rate_c) || 0;
+
+        let rate = 0;
+        let activeKey = 'A';
+        if (customerType === 'Wholesaler' && wrateVal > 0) {
+            rate = wrateVal;
+            activeKey = 'B';
+        } else if (srateVal > 0) {
+            rate = srateVal;
+            activeKey = 'A';
+        } else if (mrpVal > 0) {
+            rate = mrpVal;
+            activeKey = 'MRP';
+        }
+
+        document.getElementById("entrySrate").value = rate.toFixed(2);
+        setupEntryBarRatePicker(srateVal, wrateVal, ratecVal, mrpVal, rate, activeKey);
+        recalcEntryBarTotals();
+    }
+
+    function recalcEntryBarTotals() {
+        const qty = parseFloat(document.getElementById("entryQty").value) || 0;
+        const rate = parseFloat(document.getElementById("entrySrate").value) || 0;
+        const discPct = parseFloat(document.getElementById("entryDiscPct").value) || 0;
+        const productId = document.getElementById("entryProdId").value;
+
+        let gstPct = 12;
+        if (productId && productCatalog[productId]) {
+            gstPct = productCatalog[productId].gst;
+        }
+
+        const baseTaxable = qty * rate;
+        const discAmt = baseTaxable * (discPct / 100);
+        const taxableAfterDisc = baseTaxable - discAmt;
+        const gstAmt = taxableAfterDisc * (gstPct / 100);
+        const lineTotal = taxableAfterDisc + gstAmt;
+
+        document.getElementById("entryTotalAmt").value = `₹${lineTotal.toFixed(2)}`;
+        updateEntryWarning();
+    }
+
+    function updateEntryWarning() {
+        const box = document.getElementById("entryWarning");
+        const productId = document.getElementById("entryProdId").value;
+        const batchId = document.getElementById("entryBatchSelect").value;
+        const batch = (batchCache[productId] || []).find(b => b.id == batchId);
+        const messages = [];
+        if (batch) {
+            const need = (parseFloat(document.getElementById("entryQty").value) || 0) + (parseFloat(document.getElementById("entryFree").value) || 0);
+            const rate = parseFloat(document.getElementById("entrySrate").value) || 0;
+            const days = Math.round((new Date(batch.expiry_real) - new Date()) / 86400000);
+            if (need > batch.quantity) messages.push(`Stock sirf ${batch.quantity} hai.`);
+            if (parseFloat(batch.mrp) > 0 && rate > parseFloat(batch.mrp)) messages.push("Rate MRP se zyada hai.");
+            if (days <= 90) messages.push(`Near expiry: batch ${batch.batch_number} (${batch.expiry_mask}).`);
+        }
+        box.textContent = messages.join(" ");
+        box.classList.toggle("d-none", messages.length === 0);
+    }
+
+    function resetEntryBarFields() {
+        entryBarBatches = [];
+        const searchInput = document.getElementById("entryProdSearch");
+        if (searchInput) {
+            searchInput.value = "";
+            const container = searchInput.closest(".combobox-container");
+            if (container) {
+                const menu = container.querySelector(".combobox-menu");
+                if (menu) menu.style.display = "none";
+            }
+        }
+        const prodIdEl = document.getElementById("entryProdId");
+        if (prodIdEl) prodIdEl.value = "";
+
+        const batchSelect = document.getElementById("entryBatchSelect");
+        if (batchSelect) batchSelect.innerHTML = `<option value="">Select Batch</option>`;
+
+        const expEl = document.getElementById("entryExpiry");
+        if (expEl) expEl.value = "";
+
+        const mrpEl = document.getElementById("entryMrp");
+        if (mrpEl) mrpEl.value = "";
+
+        const srateEl = document.getElementById("entrySrate");
+        if (srateEl) srateEl.value = "";
+
+        const qtyEl = document.getElementById("entryQty");
+        if (qtyEl) qtyEl.value = "1";
+
+        const freeEl = document.getElementById("entryFree");
+        if (freeEl) freeEl.value = "0";
+
+        const discEl = document.getElementById("entryDiscPct");
+        if (discEl) discEl.value = "0";
+
+        const totalEl = document.getElementById("entryTotalAmt");
+        if (totalEl) totalEl.value = "";
+
+        const badgeBar = document.getElementById("entryProdBadgeBar");
+        if (badgeBar) badgeBar.classList.add("d-none");
+
+        const pickerBtn = document.getElementById("entryRatePickerBtn");
+        if (pickerBtn) pickerBtn.classList.add("d-none");
+
+        const badge = document.getElementById("entryRateBadge");
+        if (badge) badge.classList.add("d-none");
+
+        const pickerMenu = document.getElementById("entryRatePickerMenu");
+        if (pickerMenu) pickerMenu.innerHTML = "";
+
+        clearProductInspector();
+        updateEntryWarning();
+    }
+
+    function addEntryBarItemToTable() {
+        const productId = document.getElementById("entryProdId").value;
+        const prodSearchVal = document.getElementById("entryProdSearch").value;
+        if (!productId || !productCatalog[productId]) {
+            showToast("Please select a valid medicine from the search bar.", "warning");
+            document.getElementById("entryProdSearch").focus();
+            return;
+        }
+
+        const batchSelect = document.getElementById("entryBatchSelect");
+        const batchId = batchSelect.value;
+        if (!batchId) {
+            showToast("Please select a batch.", "warning");
+            batchSelect.focus();
+            return;
+        }
+
+        const batchObj = (batchCache[productId] || entryBarBatches || []).find(b => b.id == batchId);
+        if (batchObj && batchObj.is_expired) {
+            showToast("⚠️ Pharma Compliance Violation: Expired medicine cannot be sold!", "danger");
+            batchSelect.focus();
+            return;
+        }
+
+        const qty = parseFloat(document.getElementById("entryQty").value) || 0;
+        const freeQty = parseFloat(document.getElementById("entryFree").value) || 0;
+        if (qty <= 0 && freeQty <= 0) {
+            showToast("Quantity must be greater than 0.", "warning");
+            document.getElementById("entryQty").focus();
+            return;
+        }
+
+        const srate = parseFloat(document.getElementById("entrySrate").value) || 0;
+        if (srate <= 0) {
+            showToast("Sale Rate must be greater than 0.", "warning");
+            document.getElementById("entrySrate").focus();
+            return;
+        }
+
+        const discPct = parseFloat(document.getElementById("entryDiscPct").value) || 0;
+
+        const selectedOpt = batchSelect.options[batchSelect.selectedIndex];
+        const stockAvailable = parseInt(selectedOpt.dataset.stock) || 0;
+        if ((qty + freeQty) > stockAvailable) {
+            showToast(`Insufficient Stock! Available: ${stockAvailable} packs, Requested: ${qty + freeQty} packs`, "danger");
+            document.getElementById("entryQty").focus();
+            return;
+        }
+
+        const tableBody = document.querySelector("#invoiceTable tbody");
+        const emptyMsg = document.getElementById("emptyTableMessage");
+        if (emptyMsg) emptyMsg.remove();
+
+        const rowId = nextRowId++;
+        const product = productCatalog[productId];
+
+        const baseTaxable = qty * srate;
+        const discAmt = baseTaxable * (discPct / 100);
+        const taxableAfterDisc = baseTaxable - discAmt;
+        const gstAmt = taxableAfterDisc * (product.gst / 100);
+        const lineTotal = taxableAfterDisc + gstAmt;
+
+        const rowHTML = `
+            <tr id="item-row-${rowId}" data-taxable="${taxableAfterDisc.toFixed(2)}" data-discount="${discAmt.toFixed(2)}" data-gst="${gstAmt.toFixed(2)}" data-total="${lineTotal.toFixed(2)}">
+                <td>
+                    <div class="combobox-container">
+                        <input type="text" class="form-control billing-input combobox-input product-search-input" value="${product.name} (${product.pack})" required>
+                        <input type="hidden" name="product[]" class="select-product combobox-hidden-value" value="${productId}" required>
+                        <ul class="combobox-menu shadow-sm"></ul>
+                    </div>
+                </td>
+                <td>
+                    <select name="batch[]" class="form-select billing-input select-batch" onchange="onBatchSelect(${rowId})" required>
+                        <option value="${batchId}" selected data-stock="${stockAvailable}">${batchObj ? batchObj.batch_number : 'Batch'}</option>
+                    </select>
+                </td>
+                <td>
+                    <input type="text" class="form-control billing-input text-center bg-light expiry-display" value="${batchObj ? batchObj.expiry_mask : ''}" readonly>
+                </td>
+                <td>
+                    <input type="text" class="form-control billing-input text-end bg-light mrp-display" value="${batchObj ? parseFloat(batchObj.mrp).toFixed(2) : '0.00'}" readonly>
+                </td>
+                <td>
+                    <div class="input-group input-group-sm rate-input-group">
+                        <input type="number" name="sale_rate[]" class="form-control billing-input text-end srate-input" step="0.01" min="0" value="${srate.toFixed(2)}" required oninput="calculateRowTotals(${rowId}); updateLiveMarginInspect(${rowId});">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split rate-picker-btn d-none px-1" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Rate (Rate A / Rate B / Rate C / MRP)">
+                            <span class="visually-hidden">Toggle Rate</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm rate-picker-menu" style="font-size: 0.8rem; min-width: 185px; z-index: 1050;">
+                        </ul>
+                    </div>
+                </td>
+                <td>
+                    <input type="number" name="quantity[]" class="form-control billing-input text-center qty-input" step="any" min="0.0001" value="${qty}" required oninput="calculateRowTotals(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td>
+                    <input type="number" name="free_quantity[]" class="form-control billing-input text-center free-input" step="any" min="0" value="${freeQty}" oninput="calculateRowTotals(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td>
+                    <input type="text" class="form-control billing-input text-center bg-light gst-display" value="${product.gst}%" readonly>
+                    <input type="hidden" class="gst-input" value="${product.gst}">
+                </td>
+                <td>
+                    <input type="number" name="discount_percentage[]" class="form-control billing-input text-center disc-input" step="0.01" min="0" max="100" value="${discPct.toFixed(2)}" oninput="calculateRowTotalsFromPct(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td>
+                    <input type="number" class="form-control billing-input text-center disc-amt-input" step="0.01" min="0" value="${discAmt.toFixed(2)}" oninput="calculateRowTotalsFromAmt(${rowId}); updateLiveMarginInspect(${rowId});">
+                </td>
+                <td class="text-end fw-semibold">
+                    ₹<span class="row-total">${lineTotal.toFixed(2)}</span>
+                    <input type="hidden" name="total_amount[]" class="row-total-input" value="${lineTotal.toFixed(2)}">
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="removeItemRow(${rowId})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+
+        tableBody.insertAdjacentHTML('beforeend', rowHTML);
+
+        const row = document.getElementById(`item-row-${rowId}`);
+        const rowBatchSelect = row.querySelector(".select-batch");
+        if (entryBarBatches && entryBarBatches.length > 0) {
+            rowBatchSelect.innerHTML = "";
+            entryBarBatches.forEach(b => {
+                const opt = document.createElement("option");
+                opt.value = b.id;
+                opt.dataset.stock = b.quantity;
+                opt.dataset.mrp = b.mrp;
+                opt.dataset.srate = b.sale_rate;
+                opt.dataset.wholesalerate = b.wholesale_rate;
+                opt.dataset.ratec = b.rate_c || 0;
+                opt.dataset.exp = b.expiry_mask;
+                if (b.is_expired) {
+                    opt.disabled = true;
+                    opt.dataset.expired = "true";
+                }
+                if (b.id == batchId) opt.selected = true;
+                opt.textContent = `${b.batch_number} (Exp: ${b.expiry_mask}) [Stock: ${b.quantity}]${b.is_expired ? ' - EXPIRED' : ''}`;
+                rowBatchSelect.appendChild(opt);
+            });
+        }
+
+        const productSearchInput = row.querySelector(".product-search-input");
+        setupCombobox(
+            productSearchInput, 
+            productList, 
+            (id) => onProductSelect(rowId, id),
+            () => openProductModal(rowId)
+        );
+
+        bindRowFocusAndNavigation(rowId);
+        if (batchObj) {
+            setupRowRatePicker(rowId, parseFloat(batchObj.sale_rate) || 0, parseFloat(batchObj.wholesale_rate) || 0, parseFloat(batchObj.rate_c) || 0, parseFloat(batchObj.mrp) || 0, srate);
+        }
+        try {
+            calculateRowTotals(rowId);
+        } catch (err) {
+            console.error("Error updating row totals:", err);
+        }
+
+        resetEntryBarFields();
+        updateItemsCountBadge();
+
+        showToast(`Added "${product.name}" (${qty} packs) to bill.`, "success");
+
+        setTimeout(() => {
+            resetEntryBarFields();
+            const entrySearch = document.getElementById("entryProdSearch");
+            if (entrySearch) {
+                entrySearch.value = "";
+                entrySearch.focus();
+                entrySearch.closest(".combobox-container").querySelector(".combobox-menu").style.display = "none";
+            }
+        }, 30);
+    }
+
+    function removeItemRow(rowId) {
+        const row = document.getElementById(`item-row-${rowId}`);
+        if (row) {
+            row.remove();
+            const tableBody = document.querySelector("#invoiceTable tbody");
+            const itemRows = tableBody.querySelectorAll("tr[id^='item-row-']");
+            if (itemRows.length === 0) {
+                tableBody.innerHTML = `
+                    <tr id="emptyTableMessage">
+                        <td colspan="12" class="text-center text-muted py-4 fs-6">
+                            <i class="bi bi-search me-2 fs-5 text-primary"></i>No items added yet. Search medicine above or press <strong>F2</strong> to start billing.
+                        </td>
+                    </tr>`;
+            }
+            recalculateInvoiceSummary();
+            updateItemsCountBadge();
+        }
+    }
+
+    function updateItemsCountBadge() {
+        const rows = document.querySelectorAll("#invoiceTable tbody tr[id^='item-row-']");
+        const count = rows.length;
+        const badge = document.getElementById("itemsCountBadge");
+        if (badge) badge.textContent = `${count} item${count === 1 ? '' : 's'} added`;
+    }
+
+    function clearInvoiceForm() {
+        if (confirm("Are you sure you want to clear all added items from this invoice?")) {
+            const tableBody = document.querySelector("#invoiceTable tbody");
+            if (tableBody) {
+                tableBody.innerHTML = `
+                    <tr id="emptyTableMessage">
+                        <td colspan="12" class="text-center text-muted py-4 fs-6">
+                            <i class="bi bi-search me-2 fs-5 text-primary"></i>No items added yet. Search medicine above or press <strong>F2</strong> to start billing.
+                        </td>
+                    </tr>`;
+            }
+            resetEntryBarFields();
+            recalculateInvoiceSummary();
+            updateItemsCountBadge();
+            showToast("Invoice cleared.", "info");
+        }
+    }
+
+    // ==================== AJAX QUICK CREATION MODALS ====================
+    let activeRowIdForProduct = null;
+
+    function openProductModal(rowId) {
+        activeRowIdForProduct = rowId;
+        const modal = new bootstrap.Modal(document.getElementById('addProductModal'));
+        modal.show();
+    }
+
+    function onCustAreaChange(selectEl) {
+        const selectedOpt = selectEl.options[selectEl.selectedIndex];
+        const cityInput = document.getElementById("custCity");
+        
+        // Populate City
+        if (cityInput && selectedOpt && selectedOpt.dataset && selectedOpt.dataset.city) {
+            cityInput.value = selectedOpt.dataset.city;
+            cityInput.dataset.autoFilled = "true";
+        } else if (cityInput) {
+            cityInput.value = "";
+            cityInput.dataset.autoFilled = "false";
+        }
+        
+        // Populate Sub Area Dropdown
+        const subAreaSelect = document.getElementById("custSubArea");
+        if (subAreaSelect && typeof subAreaMap !== 'undefined') {
+            subAreaSelect.innerHTML = '<option value="">-- Select Sub Area --</option>';
+            const areaId = selectEl.value;
+            if (areaId && subAreaMap[areaId]) {
+                subAreaMap[areaId].forEach(function(sub) {
+                    const opt = document.createElement("option");
+                    opt.value = sub.id;
+                    opt.textContent = sub.name;
+                    subAreaSelect.appendChild(opt);
+                });
+            }
+        }
+    }
+
+    function toggleCustomerAreaQuickAdd(type) {
+        const isArea = type === "area";
+        const panel = document.getElementById(isArea ? "custAreaQuickAdd" : "custSubareaQuickAdd");
+        panel.classList.toggle("d-none");
+        if (!panel.classList.contains("d-none")) {
+            if (isArea) {
+                document.getElementById("custAreaQuickAddStatus").textContent = "";
+                document.getElementById("newCustAreaCity").focus();
+            } else if (!document.getElementById("custArea").value) {
+                document.getElementById("custSubareaQuickAddStatus").textContent = "Select a Main Area first.";
+                document.getElementById("custArea").focus();
+            } else {
+                document.getElementById("custSubareaQuickAddStatus").textContent = "";
+                document.getElementById("newCustSubareaName").focus();
+            }
+        }
+    }
+
+    function getCustomerQuickAddCsrfToken() {
+        const tokenInput = document.querySelector('#quickCustomerForm [name=csrfmiddlewaretoken], [name=csrfmiddlewaretoken]');
+        if (tokenInput) return tokenInput.value;
+        const cookie = document.cookie.split("; ").find(row => row.startsWith("csrftoken="));
+        return cookie ? decodeURIComponent(cookie.split("=")[1]) : "";
+    }
+
+    function setCustomerQuickAddStatus(type, message, isError) {
+        const status = document.getElementById(type === "area" ? "custAreaQuickAddStatus" : "custSubareaQuickAddStatus");
+        status.textContent = message;
+        status.className = `small mt-1 ${isError ? "text-danger" : "text-success"}`;
+    }
+
+    function addCustomerAreaOption(area) {
+        const areaSelect = document.getElementById("custArea");
+        let option = Array.from(areaSelect.options).find(item => item.value === String(area.id));
+        if (!option) {
+            option = document.createElement("option");
+            option.value = area.id;
+            option.textContent = area.city + (area.code ? ` (${area.code})` : "");
+            option.dataset.city = area.city;
+            areaSelect.appendChild(option);
+        }
+        option.selected = true;
+        onCustAreaChange(areaSelect);
+    }
+
+    function saveCustomerArea() {
+        const cityInput = document.getElementById("newCustAreaCity");
+        const city = cityInput.value.trim();
+        const saveButton = document.getElementById("saveCustAreaBtn");
+        if (!city) {
+            setCustomerQuickAddStatus("area", "Enter an area or city name.", true);
+            cityInput.focus();
+            return;
+        }
+
+        const body = new FormData();
+        body.append("city", city);
+        body.append("ajax", "1");
+        saveButton.disabled = true;
+        setCustomerQuickAddStatus("area", "Saving area...", false);
+
+        fetch("${window.invoicePageConfig.areaCreateUrl}", {
+            method: "POST",
+            headers: { "X-CSRFToken": getCustomerQuickAddCsrfToken(), "X-Requested-With": "XMLHttpRequest" },
+            body
+        })
+        .then(response => response.json().then(data => ({ response, data })))
+        .then(({ response, data }) => {
+            if (data.status === "success") {
+                addCustomerAreaOption(data);
+                cityInput.value = "";
+                document.getElementById("custAreaQuickAdd").classList.add("d-none");
+                setCustomerQuickAddStatus("area", "", false);
+                document.getElementById("custSubareaQuickAddStatus").textContent = "";
+            } else if (data.id && data.city) {
+                addCustomerAreaOption(data);
+                setCustomerQuickAddStatus("area", `${data.message} Existing area selected.`, false);
+            } else {
+                setCustomerQuickAddStatus("area", data.message || `Unable to save area (HTTP ${response.status}).`, true);
+            }
+        })
+        .catch(() => setCustomerQuickAddStatus("area", "Unable to save area. Check your connection and try again.", true))
+        .finally(() => { saveButton.disabled = false; });
+    }
+
+    function saveCustomerSubarea() {
+        const areaId = document.getElementById("custArea").value;
+        const nameInput = document.getElementById("newCustSubareaName");
+        const name = nameInput.value.trim();
+        const saveButton = document.getElementById("saveCustSubareaBtn");
+        if (!areaId) {
+            setCustomerQuickAddStatus("subarea", "Select a Main Area first.", true);
+            document.getElementById("custArea").focus();
+            return;
+        }
+        if (!name) {
+            setCustomerQuickAddStatus("subarea", "Enter a sub area or locality name.", true);
+            nameInput.focus();
+            return;
+        }
+
+        const body = new FormData();
+        body.append("area", areaId);
+        body.append("name", name);
+        body.append("ajax", "1");
+        saveButton.disabled = true;
+        setCustomerQuickAddStatus("subarea", "Saving sub area...", false);
+
+        fetch("${window.invoicePageConfig.subareaCreateUrl}", {
+            method: "POST",
+            headers: { "X-CSRFToken": getCustomerQuickAddCsrfToken(), "X-Requested-With": "XMLHttpRequest" },
+            body
+        })
+        .then(response => response.json().then(data => ({ response, data })))
+        .then(({ response, data }) => {
+            if (data.status === "success" || (data.id && String(data.area_id) === String(areaId))) {
+                const subs = subAreaMap[areaId] || (subAreaMap[areaId] = []);
+                let subarea = subs.find(item => String(item.id) === String(data.id));
+                if (!subarea) {
+                    subarea = { id: data.id, name: data.name };
+                    subs.push(subarea);
+                }
+                onCustAreaChange(document.getElementById("custArea"));
+                document.getElementById("custSubArea").value = data.id;
+                nameInput.value = "";
+                document.getElementById("custSubareaQuickAdd").classList.add("d-none");
+                setCustomerQuickAddStatus("subarea", "", false);
+            } else {
+                setCustomerQuickAddStatus("subarea", data.message || `Unable to save sub area (HTTP ${response.status}).`, true);
+            }
+        })
+        .catch(() => setCustomerQuickAddStatus("subarea", "Unable to save sub area. Check your connection and try again.", true))
+        .finally(() => { saveButton.disabled = false; });
+    }
+
+    function openCustomerModal() {
+        const form = document.getElementById("quickCustomerForm");
+        if (form) form.reset();
+        const cityInput = document.getElementById("custCity");
+        if (cityInput) cityInput.dataset.autoFilled = "false";
+        document.getElementById("custAreaQuickAdd").classList.add("d-none");
+        document.getElementById("custSubareaQuickAdd").classList.add("d-none");
+        setCustomerQuickAddStatus("area", "", false);
+        setCustomerQuickAddStatus("subarea", "", false);
+        onCustAreaChange(document.getElementById("custArea"));
+        const modalEl = document.getElementById('addCustomerModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+        setTimeout(() => {
+            const nameEl = document.getElementById("custName");
+            if (nameEl) nameEl.focus();
+        }, 350);
+    }
+
+    document.addEventListener("keydown", function(event) {
+        if (!event.altKey || event.ctrlKey || event.metaKey || !document.getElementById("addCustomerModal").classList.contains("show")) return;
+        const key = event.key.toLowerCase();
+        if (key === "a") {
+            event.preventDefault();
+            toggleCustomerAreaQuickAdd("area");
+        } else if (key === "s") {
+            event.preventDefault();
+            toggleCustomerAreaQuickAdd("subarea");
+        }
+    });
+
+    document.getElementById("newCustAreaCity").addEventListener("keydown", function(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            saveCustomerArea();
+        }
+    });
+    document.getElementById("newCustSubareaName").addEventListener("keydown", function(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            saveCustomerSubarea();
+        }
+    });
+
+    function updateCustomerOutstandingDisplay(id) {
+        const outBadge = document.getElementById("customerOutstandingBadge");
+        if (!outBadge) return;
+        if (!id) {
+            outBadge.style.display = "none";
+            return;
+        }
+        const selectedCust = customerList.find(c => c.id == id);
+        if (selectedCust) {
+            const balance = selectedCust.outstanding || 0;
+            outBadge.textContent = `Outstanding: ₹${balance.toFixed(2)}`;
+            outBadge.style.fontSize = "0.85rem";
+            outBadge.style.fontWeight = "700";
+            if (balance > 0) {
+                outBadge.className = "badge bg-danger text-white rounded-pill px-2.5 py-1 shadow-sm";
+            } else {
+                outBadge.className = "badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1";
+            }
+            outBadge.style.display = "inline-block";
+            fetchCustomerCreditNotes(id);
+        } else {
+            outBadge.style.display = "none";
+            fetchCustomerCreditNotes(null);
+        }
+    }
+
+    let customerCreditNotes = [];
+
+    function fetchCustomerCreditNotes(customerId) {
+        const cnSelect = document.getElementById("cnSelect");
+        if (!cnSelect) return;
+        cnSelect.innerHTML = `<option value="">-- Select Credit Note to Adjust --</option>`;
+        if (!customerId) return;
+
+        fetch(`/api/customer/${customerId}/credit-notes/`)
+            .then(res => res.json())
+            .then(data => {
+                customerCreditNotes = data || [];
+                if (customerCreditNotes.length > 0) {
+                    customerCreditNotes.forEach(cn => {
+                        const opt = document.createElement("option");
+                        opt.value = cn.id;
+                        opt.dataset.amount = cn.net_amount;
+                        opt.textContent = `${cn.return_number} (₹${cn.net_amount.toFixed(2)} - ${cn.return_date})`;
+                        cnSelect.appendChild(opt);
+                    });
+                    showToast(`Found ${customerCreditNotes.length} unadjusted Credit Note(s) for this customer.`, "info");
+                }
+            });
+    }
+
+    function onCreditNoteSelectChange() {
+        const cnSelect = document.getElementById("cnSelect");
+        const cnInput = document.getElementById("cnAdjustInput");
+        if (!cnSelect || !cnInput) return;
+
+        const selectedOpt = cnSelect.options[cnSelect.selectedIndex];
+        if (selectedOpt && selectedOpt.value) {
+            const amt = parseFloat(selectedOpt.dataset.amount) || 0;
+            cnInput.value = amt.toFixed(2);
+            showToast(`Selected Credit Note ${selectedOpt.textContent.split(' ')[0]} (₹${amt.toFixed(2)}) for adjustment.`, "info");
+        } else {
+            cnInput.value = "0.00";
+        }
+        recalculateInvoiceSummary();
+    }
+
+    function initHeaderEnterNavigation() {
+        const headerFields = [
+            "customerSearch",
+            "invoiceDate",
+            "paymentType",
+            "patientNameInput",
+            "patientMobileInput",
+            "doctorNameInput"
+        ];
+        headerFields.forEach((id, idx) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    const container = el.closest(".combobox-container");
+                    if (container) {
+                        const menu = container.querySelector(".combobox-menu");
+                        if (menu && menu.style.display !== "none") return;
+                    }
+                    e.preventDefault();
+                    let nextEl = null;
+                    for (let i = idx + 1; i < headerFields.length; i++) {
+                        const candidate = document.getElementById(headerFields[i]);
+                        if (candidate && candidate.offsetParent !== null) {
+                            nextEl = candidate;
+                            break;
+                        }
+                    }
+                    if (!nextEl) {
+                        nextEl = document.getElementById("entryProdSearch");
+                    }
+                    if (nextEl) {
+                        nextEl.focus();
+                        if (nextEl.select) nextEl.select();
+                    }
+                }
+            });
+        });
+    }
+
+    function updateCustomerAddressPreview(cust) {
+        const previewBox = document.getElementById("customerSelectedDetails");
+        if (!previewBox) return;
+        if (!cust) {
+            previewBox.style.display = "none";
+            return;
+        }
+        const addrSpan = previewBox.querySelector("#custDetailAddress span");
+        const mobSpan = previewBox.querySelector("#custDetailMobile");
+        const dlSpan = previewBox.querySelector("#custDetailDl");
+
+        const addrParts = [cust.address, cust.area, cust.city].filter(Boolean).join(", ");
+        if (addrSpan) addrSpan.innerText = addrParts || "Address: Not specified";
+        if (mobSpan) mobSpan.innerHTML = cust.mobile ? `<i class="bi bi-telephone text-success me-1"></i>${cust.mobile}` : '';
+        if (dlSpan) dlSpan.innerHTML = cust.dl ? `<i class="bi bi-card-text text-info me-1"></i>DL: ${cust.dl}` : '';
+
+        const editButton = document.getElementById("editSelectedCustomerBtn");
+        if (editButton && cust.id) {
+            editButton.dataset.customerId = String(cust.id);
+            editButton.style.display = "inline-flex";
+        } else if (editButton) {
+            editButton.style.display = "none";
+            delete editButton.dataset.customerId;
+        }
+
+        previewBox.style.display = "block";
+    }
+
+    window.onload = function() {
+        if (typeof collapseSidebar === "function") collapseSidebar();
+        setupCombobox(
+            document.getElementById("customerSearch"),
+            customerList,
+            (id) => {
+                document.getElementById("customerSelect").value = id;
+                const selectedCust = customerList.find(c => c.id == id);
+                if (selectedCust) {
+                    document.getElementById("customerSelect").dataset.type = selectedCust.type;
+                    updateAllRowPrices();
+                    updateCustomerOutstandingDisplay(id);
+                    updateCustomerAddressPreview(selectedCust);
+                }
+            },
+            () => openCustomerModal()
+        );
+
+        const initialCustId = document.getElementById("customerSelect").value;
+        if (initialCustId) {
+            updateCustomerOutstandingDisplay(initialCustId);
+            const initCust = customerList.find(c => c.id == initialCustId);
+            if (initCust) updateCustomerAddressPreview(initCust);
+        }
+
+        clearProductInspector();
+        setupFastEntryBar();
+        initHeaderEnterNavigation();
+        toggleBillingMode(isRetailModeActive());
+
+        if (window.invoicePageConfig.savedInvoice) {
+        const postSaveModalEl = document.getElementById('postSaveActionModal');
+        if (postSaveModalEl) {
+            document.querySelectorAll('.combobox-menu').forEach(m => m.style.display = 'none');
+            const postSaveModal = new bootstrap.Modal(postSaveModalEl);
+            postSaveModal.show();
+            postSaveModalEl.addEventListener('shown.bs.modal', function () {
+                document.querySelectorAll('.combobox-menu').forEach(m => m.style.display = 'none');
+                const printBtn = postSaveModalEl.querySelector("a.btn-primary");
+                if (printBtn) printBtn.focus();
+            }, { once: true });
+        }
+        } else {
+        setTimeout(() => {
+            if (isRetailModeActive()) {
+                const pInput = document.getElementById("patientNameInput");
+                if (pInput) pInput.focus();
+            } else {
+                const cSearch = document.getElementById("customerSearch");
+                if (cSearch) cSearch.focus();
+            }
+        }, 100);
+        }
+
+
+
+        fetch('/product/create/')
+            .then(res => res.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                const compSelect = document.getElementById("prodCompany");
+                doc.querySelectorAll("select[name='company'] option").forEach(opt => {
+                    if (opt.value) compSelect.insertAdjacentHTML('beforeend', `<option value="${opt.value}">${opt.textContent.trim()}</option>`);
+                });
+
+                const typeSelect = document.getElementById("prodType");
+                doc.querySelectorAll("select[name='product_type'] option").forEach(opt => {
+                    if (opt.value) typeSelect.insertAdjacentHTML('beforeend', `<option value="${opt.value}">${opt.textContent.trim()}</option>`);
+                });
+            });
+    };
+
+    document.getElementById("quickCustomerForm").addEventListener("submit", function(e) {
+        e.preventDefault();
+        const name = document.getElementById("custName").value.trim();
+        const mobile = document.getElementById("custMobile").value.trim();
+        const dlNumber = document.getElementById("custDlNumber").value.trim();
+        const areaId = document.getElementById("custArea").value;
+        const city = document.getElementById("custCity").value.trim();
+        const state = document.getElementById("custState").value.trim();
+        const gstin = document.getElementById("custGstin") ? document.getElementById("custGstin").value.trim() : "";
+        const custType = document.getElementById("custType") ? document.getElementById("custType").value : "Retailer";
+        const address = document.getElementById("custAddress").value.trim();
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const saveBtn = document.getElementById("btnSaveQuickCustomer");
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Saving...`;
+        }
+
+        const formData = new FormData();
+        const subAreaSelect = document.getElementById("custSubArea");
+        const subAreaId = subAreaSelect ? subAreaSelect.value : "";
+        
+        formData.append("name", name);
+        formData.append("customer_type", custType);
+        formData.append("mobile", mobile);
+        formData.append("dl_number_1", dlNumber);
+        formData.append("area", areaId);
+        if (subAreaId) formData.append("subarea", subAreaId);
+        formData.append("city", city);
+        formData.append("state", state);
+        formData.append("gstin", gstin);
+        formData.append("address", address);
+
+        fetch("/customer/create/?json=true", {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": csrftoken,
+                "X-Requested-With": "XMLHttpRequest"
+            },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Save Customer (Enter)`;
+            }
+            if (data.status === "success") {
+                const finalCity = data.city || city || '';
+                const dispName = data.name + (finalCity ? ` (${finalCity})` : '');
+                const areaSelect = document.getElementById("custArea");
+                const areaText = areaSelect && areaSelect.selectedIndex >= 0 ? areaSelect.options[areaSelect.selectedIndex].text.split(" - ")[0] : '';
+                const newCust = {
+                    id: data.id,
+                    name: data.name,
+                    address: address || '',
+                    area: areaText,
+                    city: finalCity,
+                    mobile: mobile || '',
+                    dl: dlNumber || '',
+                    type: data.customer_type || custType,
+                    outstanding: 0
+                };
+                newCust._searchIndex = `${newCust.name} ${newCust.address} ${newCust.area} ${newCust.city} ${newCust.mobile} ${newCust.dl}`.toLowerCase();
+                customerList.push(newCust);
+                document.getElementById("customerSelect").value = data.id;
+                document.getElementById("customerSelect").dataset.type = newCust.type;
+                document.getElementById("customerSearch").value = dispName;
+                updateCustomerOutstandingDisplay(data.id);
+                updateCustomerAddressPreview(newCust);
+                updateAllRowPrices();
+                bootstrap.Modal.getInstance(document.getElementById('addCustomerModal')).hide();
+                showToast(`Customer "${data.name}" added successfully!`, "success");
+                document.getElementById("invoiceDate").focus();
+            } else {
+                showToast(data.message || "Unable to create customer.", "danger");
+            }
+        })
+        .catch(() => {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Save Customer (Enter)`;
+            }
+            showToast("Unable to create customer. Please check the details.", "danger");
+        });
+    });
+
+    document.getElementById("quickProductForm").addEventListener("submit", function(e) {
+        e.preventDefault();
+        const name = document.getElementById("prodName").value;
+        const pack = document.getElementById("prodPack").value;
+        const comp = document.getElementById("prodCompany").value;
+        const type = document.getElementById("prodType").value;
+        const gst = document.getElementById("prodGst").value;
+        const schemeQty = document.getElementById("prodSchemeQty").value;
+        const schemeFree = document.getElementById("prodSchemeFree").value;
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        const formData = new FormData();
+        formData.append("name", name);
+        formData.append("pack_size", pack);
+        formData.append("company", comp);
+        formData.append("product_type", type);
+        formData.append("gst_rate", gst);
+        formData.append("scheme_qty", schemeQty);
+        formData.append("scheme_free", schemeFree);
+
+        fetch("/product/create/?json=true", {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": csrftoken,
+                "X-Requested-With": "XMLHttpRequest"
+            },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === "success") {
+                productList.push({ id: data.id, name: data.name, pack: data.pack_size, stock: 0, isProduct: true });
+                productCatalog[data.id] = {
+                    name: data.name,
+                    pack: data.pack_size,
+                    stock: 0,
+                    gst: parseFloat(data.gst_rate),
+                    schemeQty: parseInt(schemeQty) || 0,
+                    schemeFree: parseInt(schemeFree) || 0
+                };
+
+                if (activeRowIdForProduct != null) {
+                    const row = document.getElementById(`item-row-${activeRowIdForProduct}`);
+                    row.querySelector(".select-product").value = data.id;
+                    row.querySelector(".product-search-input").value = data.name + ` (${data.pack_size})`;
+                    onProductSelect(activeRowIdForProduct, data.id);
+                } else {
+                    document.getElementById("entryProdId").value = data.id;
+                    document.getElementById("entryProdSearch").value = `${data.name} (${data.pack_size})`;
+                    onEntryBarProductSelect(data.id);
+                }
+
+                bootstrap.Modal.getInstance(document.getElementById('addProductModal')).hide();
+                showToast(`Product "${data.name}" added successfully!`, "success");
+                
+                if (activeRowIdForProduct != null) {
+                    const row = document.getElementById(`item-row-${activeRowIdForProduct}`);
+                    row.querySelector(".select-batch").focus();
+                }
+            }
+        });
+    });
