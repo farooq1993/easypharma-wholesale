@@ -567,9 +567,39 @@ def product_edit(request, pk):
     schedules = ScheduleMaster.objects.filter(status=True, is_deleted=False).order_by('name')
     
     if request.method == 'POST':
-        name = request.POST.get('name')
-        if name:
-            product.name = name
+        from decimal import Decimal, InvalidOperation
+        def product_edit_error(message):
+            is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('json') == 'true'
+            if is_ajax: return JsonResponse({'status': 'error', 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('product_edit', pk=product.pk)
+
+        name = (request.POST.get('name', product.name) or '').strip()
+        pack_size = (request.POST.get('pack_size', product.pack_size) or '').strip()
+        company_id = request.POST.get('company', product.company_id)
+        type_id = request.POST.get('product_type', product.product_type_id)
+        if not name: return product_edit_error('Product name is required.')
+        if not pack_size: return product_edit_error('Pack size is required.')
+        if not company_id or not str(company_id).isdigit() or not CompanyMaster.objects.filter(pk=company_id, status=True, is_deleted=False).exists():
+            return product_edit_error('Select a valid company.')
+        if type_id and (not str(type_id).isdigit() or not ProductTypeMaster.objects.filter(pk=type_id, status=True, is_deleted=False).exists()):
+            return product_edit_error('Select a valid product type.')
+        for field_name, label, minimum in (('units_per_strip', 'Units per Strip', 1), ('strips_per_box', 'Strips per Box', 1), ('scheme_qty', 'Scheme Quantity', 0), ('scheme_free', 'Scheme Free Quantity', 0), ('min_stock', 'Minimum Stock', 0)):
+            raw = request.POST.get(field_name, getattr(product, field_name, minimum))
+            try:
+                number = int(raw if raw not in (None, '') else minimum)
+                if number < minimum: raise ValueError
+            except (TypeError, ValueError): return product_edit_error(f'{label} must be an integer of at least {minimum}.')
+        gst_raw = request.POST.get('gst_rate', product.gst_rate)
+        try:
+            gst_value = Decimal(str(gst_raw))
+            if not gst_value.is_finite() or gst_value < 0 or gst_value > 100: raise InvalidOperation
+        except (InvalidOperation, ValueError): return product_edit_error('GST rate must be between 0 and 100.')
+        hsn = (request.POST.get('hsn_code', product.hsn_code) or '').strip()
+        if hsn and len(hsn) not in (4, 6, 8): return product_edit_error('HSN code must contain 4, 6 or 8 characters.')
+        if ProductMaster.objects.filter(name__iexact=name, company_id=company_id, is_deleted=False).exclude(pk=product.pk).exists():
+            return product_edit_error('This product already exists for the selected company.')
+        product.name = name
         company_id = request.POST.get('company')
         if company_id:
             product.company_id = company_id
@@ -598,19 +628,19 @@ def product_edit(request, pk):
         if pack_size:
             product.pack_size = pack_size
         if 'units_per_strip' in request.POST and request.POST.get('units_per_strip'):
-            product.units_per_strip = request.POST.get('units_per_strip')
+            product.units_per_strip = int(request.POST.get('units_per_strip'))
         if 'strips_per_box' in request.POST and request.POST.get('strips_per_box'):
-            product.strips_per_box = request.POST.get('strips_per_box')
+            product.strips_per_box = int(request.POST.get('strips_per_box'))
         if 'scheme_qty' in request.POST:
-            product.scheme_qty = request.POST.get('scheme_qty') or 0
+            product.scheme_qty = int(request.POST.get('scheme_qty') or 0)
         if 'scheme_free' in request.POST:
-            product.scheme_free = request.POST.get('scheme_free') or 0
+            product.scheme_free = int(request.POST.get('scheme_free') or 0)
         if 'hsn_code' in request.POST:
             product.hsn_code = request.POST.get('hsn_code', '')
         if 'gst_rate' in request.POST and not product.tax_slab:
             product.gst_rate = request.POST.get('gst_rate', 12.00)
         if 'min_stock' in request.POST and request.POST.get('min_stock'):
-            product.min_stock = request.POST.get('min_stock')
+            product.min_stock = int(request.POST.get('min_stock'))
         product.save()
         log_activity(request, "UPDATE", "ProductMaster", product.name, object_id=product.id, description=f"Product '{product.name}' updated.")
         from wholesaleApp.utils.list_helpers import invalidate_list_cache
