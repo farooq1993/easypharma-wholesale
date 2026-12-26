@@ -1,0 +1,13 @@
+/* Sales Invoice - Customer edit modal */
+#editCustomerModal .modal-content { border-radius: 16px; }
+#editCustomerModal .modal-header { padding: 1rem 1.25rem; }
+#editCustomerModal .modal-body { padding: 1.25rem; }
+#editCustomerModal .form-label { margin-bottom: .35rem; font-size: .84rem; font-weight: 650; color: #475569; }
+#editCustomerModal .form-control,
+#editCustomerModal .form-select { min-height: 40px; }
+#editCustomerModal textarea.form-control { min-height: auto; }
+#editCustomerModal .modal-footer { padding: .85rem 1.25rem; }
+@media (max-width: 767.98px) {
+    #editCustomerModal .modal-dialog { margin: .5rem; }
+    #editCustomerModal .modal-body { padding: 1rem; }
+}
