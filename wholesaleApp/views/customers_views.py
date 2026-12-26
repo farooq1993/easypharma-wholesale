@@ -79,8 +79,58 @@ def customer_create(request):
                 return JsonResponse({'status': 'error', 'message': error_message}, status=400)
             messages.error(request, error_message)
             return redirect('createcustomer')
+        # Validate all user-entered values before creating the customer.
+        name = request.POST.get('name', '').strip()
+        alternate_mobile = request.POST.get('alternate_mobile', '').strip()
+        email = request.POST.get('email', '').strip()
+        gstin = request.POST.get('gstin', '').strip().upper()
+        pincode = request.POST.get('pincode', '').strip()
+        customer_type = request.POST.get('customer_type', 'Retailer').strip()
+        def customer_error(message):
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('json') == 'true':
+                return JsonResponse({'status': 'error', 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('createcustomer')
+
+        if not name:
+            return customer_error('Customer name is required.')
+        if not mobile or not mobile.isdigit() or len(mobile) != 10:
+            return customer_error('Enter a valid 10-digit mobile number.')
+        if alternate_mobile and (not alternate_mobile.isdigit() or len(alternate_mobile) != 10):
+            return customer_error('Enter a valid 10-digit alternate mobile number.')
+        if alternate_mobile and alternate_mobile == mobile:
+            return customer_error('Alternate mobile number must be different from primary mobile.')
+        if email:
+            from django.core.validators import validate_email
+            from django.core.exceptions import ValidationError
+            try:
+                validate_email(email)
+            except ValidationError:
+                return customer_error('Enter a valid email address.')
+        if gstin and (len(gstin) != 15 or not gstin[:2].isdigit()):
+            return customer_error('Enter a valid 15-character GSTIN.')
+        if pincode and (not pincode.isdigit() or len(pincode) != 6):
+            return customer_error('Enter a valid 6-digit PIN code.')
+
+        from decimal import Decimal, InvalidOperation
+        numeric_values = {}
+        for field_name, label in (('opening_balance', 'Opening Balance'), ('credit_limit', 'Credit Limit'), ('credit_days', 'Credit Days')):
+            raw_value = request.POST.get(field_name, '0').strip() or '0'
+            try:
+                value = Decimal(raw_value)
+                if not value.is_finite() or value < 0 or (field_name == 'credit_days' and value != value.to_integral_value()):
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError):
+                return customer_error(f'{label} must be a valid non-negative number.')
+            numeric_values[field_name] = value
+
         area_id = request.POST.get('area')
         subarea_id = request.POST.get('subarea') or None
+        if not area_id or not str(area_id).isdigit() or not AreaMaster.objects.filter(pk=area_id, is_active=True).exists():
+            return customer_error('Select a valid Area / City.')
+        if subarea_id:
+            if not str(subarea_id).isdigit() or not SubareaMaster.objects.filter(pk=subarea_id, area_id=area_id, is_active=True).exists():
+                return customer_error('Select a valid Subarea belonging to the selected Area.')
         city = request.POST.get('city', '').strip()
         state = request.POST.get('state', '').strip()
         if not city and area_id:
@@ -91,12 +141,12 @@ def customer_create(request):
                 pass
 
         customer = CustomerMaster(
-            name=request.POST['name'].strip(),
-            customer_type=request.POST.get('customer_type', 'Retailer'),
+            name=name,
+            customer_type=customer_type,
             mobile=mobile,
             alternate_mobile=request.POST.get('alternate_mobile', ''),
-            email=request.POST.get('email', ''),
-            gstin=request.POST.get('gstin', ''),
+            email=email,
+            gstin=gstin,
             dl_number_1=dl_number_1,
             dl_number_2=request.POST.get('dl_number_2', ''),
             dl_number_3=request.POST.get('dl_number_3', ''),
@@ -106,9 +156,9 @@ def customer_create(request):
             city=city,
             state=state,
             pincode=request.POST.get('pincode', ''),
-            opening_balance=request.POST.get('opening_balance', 0),
-            credit_limit=request.POST.get('credit_limit', 0),
-            credit_days=request.POST.get('credit_days', 0),
+            opening_balance=numeric_values['opening_balance'],
+            credit_limit=numeric_values['credit_limit'],
+            credit_days=int(numeric_values['credit_days']),
             created_by=request.user if request.user.is_authenticated else None
         )
         customer.save()
