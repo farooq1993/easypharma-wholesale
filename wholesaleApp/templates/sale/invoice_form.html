@@ -2097,10 +2097,30 @@
         const totalRequested = qty + free;
         
         const selectedOption = batchSelect.options[batchSelect.selectedIndex];
-        const stockAvailable = parseInt(selectedOption.dataset.stock) || 0;
-        
+        const batchId = batchSelect.value;
+        const cachedBatches = batchCache[product] || [];
+        const cachedBatch = cachedBatches.find(batch => String(batch.id) === String(batchId));
+
+        // Prefer the live batch record. The option's data-stock can be absent or stale
+        // after dropdown enhancement / dynamic option updates.
+        const optionStock = selectedOption && selectedOption.dataset.stock !== undefined
+            ? Number(selectedOption.dataset.stock)
+            : NaN;
+        const cachedStock = cachedBatch && cachedBatch.quantity !== undefined
+            ? Number(cachedBatch.quantity)
+            : NaN;
+        const stockAvailable = Number.isFinite(cachedStock)
+            ? cachedStock
+            : optionStock;
+
+        if (!Number.isFinite(stockAvailable)) {
+            showToast("Unable to verify stock for the selected batch. Please reselect the batch and try again.", "warning");
+            batchSelect.focus();
+            return false;
+        }
+
         if (totalRequested > stockAvailable) {
-            showToast(`Insufficient Stock! Available: ${stockAvailable} packs, Requested: ${totalRequested} packs for row ${parseInt(id) + 1}`, "danger");
+            showToast(`Insufficient stock for the selected batch. Available: ${stockAvailable} packs; requested: ${totalRequested} packs (row ${parseInt(id) + 1}). Please reduce the quantity or select another batch.`, "danger");
             row.querySelector(".qty-input").focus();
             return false;
         }
