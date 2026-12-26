@@ -292,6 +292,9 @@ def area_create(request):
     if request.method == 'POST':
         city = request.POST.get('city', '').strip()
         code = request.POST.get('code', '').strip()
+        if len(city) > 120:
+            message = 'Area / City name cannot exceed 120 characters.'
+            return JsonResponse({'status': 'error', 'message': message}, status=400) if is_ajax else (messages.error(request, message) or redirect('area_list'))
         
         if not city:
             if is_ajax:
@@ -340,8 +343,15 @@ def area_edit(request, pk):
         
     area = get_object_or_404(AreaMaster, pk=pk)
     if request.method == 'POST':
-        area.city = request.POST['city']
-        area.code = request.POST.get('code', '')
+        city = (request.POST.get('city') or '').strip()
+        if not city:
+            messages.error(request, 'Area / City name is required.')
+            return redirect('area_edit', pk=area.pk)
+        if AreaMaster.objects.filter(city__iexact=city).exclude(pk=area.pk).exists():
+            messages.error(request, 'This Area / City already exists.')
+            return redirect('area_edit', pk=area.pk)
+        area.city = city
+        area.code = request.POST.get('code', '').strip()
         area.save()
         messages.success(request, 'Area updated successfully!')
         return redirect('area_list')
@@ -440,8 +450,17 @@ def subarea_edit(request, pk):
     subarea = get_object_or_404(SubareaMaster, pk=pk)
     areas = AreaMaster.objects.filter(is_active=True)
     if request.method == 'POST':
-        subarea.area_id = request.POST['area']
-        subarea.name = request.POST['name']
+        area_id = (request.POST.get('area') or '').strip()
+        name = (request.POST.get('name') or '').strip()
+        area = AreaMaster.objects.filter(pk=area_id, is_active=True).first() if area_id.isdigit() else None
+        if not area or not name:
+            messages.error(request, 'Select a valid Area and enter Subarea name.')
+            return redirect('subarea_edit', pk=subarea.pk)
+        if SubareaMaster.objects.filter(area=area, name__iexact=name).exclude(pk=subarea.pk).exists():
+            messages.error(request, 'This Subarea already exists in the selected Area.')
+            return redirect('subarea_edit', pk=subarea.pk)
+        subarea.area = area
+        subarea.name = name
         subarea.save()
         messages.success(request, 'Subarea updated successfully!')
         return redirect('area_list')
