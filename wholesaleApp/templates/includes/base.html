@@ -849,6 +849,75 @@
         }
         window.setupERPCombobox = setupERPCombobox;
     </script>
+    <script>
+        // Plain-English, accessible client-side form guidance.
+        (function () {
+            function getFieldMessage(field) {
+                if (field.validity.valueMissing) {
+                    const label = field.labels && field.labels.length ? field.labels[0].textContent.trim().replace(/[*:]+$/, "") : (field.getAttribute("placeholder") || "This field");
+                    return label + " is required. Please enter " + (/name|number|date|amount|rate|quantity|email|mobile/i.test(label) ? "a valid value." : "the required information.");
+                }
+                if (field.validity.typeMismatch && field.type === "email") return "Please enter a valid email address, for example name@example.com.";
+                if (field.validity.patternMismatch) return field.dataset.errorMessage || "Please enter the value in the requested format.";
+                if (field.validity.tooShort) return "This value is too short. Please enter at least " + field.minLength + " characters.";
+                if (field.validity.tooLong) return "This value is too long. Please enter no more than " + field.maxLength + " characters.";
+                if (field.validity.rangeUnderflow) return "The value must be " + field.min + " or higher.";
+                if (field.validity.rangeOverflow) return "The value must be " + field.max + " or lower.";
+                if (field.validity.badInput) return "Please enter a valid number.";
+                return "Please check this field and enter a valid value.";
+            }
+
+            function clearFieldMessage(field) {
+                field.classList.remove("is-invalid");
+                field.removeAttribute("aria-invalid");
+                const feedback = field.parentElement && field.parentElement.querySelector(".erp-field-feedback[data-for='" + field.id + "']");
+                if (feedback) feedback.remove();
+            }
+
+            document.addEventListener("DOMContentLoaded", function () {
+                document.querySelectorAll("form").forEach(function (form) {
+                    form.addEventListener("submit", function (event) {
+                        const fields = Array.from(form.querySelectorAll("input, select, textarea"))
+                            .filter(field => !field.disabled && field.type !== "hidden" && field.willValidate);
+                        let firstInvalid = null;
+                        fields.forEach(function (field) {
+                            clearFieldMessage(field);
+                            if (!field.checkValidity()) {
+                                if (!firstInvalid) firstInvalid = field;
+                                field.classList.add("is-invalid");
+                                field.setAttribute("aria-invalid", "true");
+                                const feedback = document.createElement("div");
+                                feedback.className = "invalid-feedback erp-field-feedback";
+                                feedback.dataset.for = field.id || "";
+                                feedback.textContent = getFieldMessage(field);
+                                feedback.setAttribute("role", "alert");
+                                field.insertAdjacentElement("afterend", feedback);
+                            }
+                        });
+                        if (firstInvalid) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            firstInvalid.focus({ preventScroll: false });
+                            firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }
+                    }, true);
+
+                    form.addEventListener("input", function (event) {
+                        const field = event.target;
+                        if (field.matches("input, select, textarea") && field.classList.contains("is-invalid") && field.checkValidity()) {
+                            clearFieldMessage(field);
+                        }
+                    });
+                    form.addEventListener("change", function (event) {
+                        const field = event.target;
+                        if (field.matches("input, select, textarea") && field.classList.contains("is-invalid") && field.checkValidity()) {
+                            clearFieldMessage(field);
+                        }
+                    });
+                });
+            });
+        })();
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
