@@ -203,19 +203,62 @@
         background-color: rgba(13, 110, 253, 0.12) !important;
         box-shadow: inset 0 0 0 1px #0d6efd;
     }
+
+    /* ===== New billing layout ===== */
+    .inv { --line:#dde3ee; --muted:#4b5875; --navy:#0f1f45; --blue:#1d4ed8; color:#0f1b33; }
+    .inv-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; }
+    .inv-bar h5 { margin:0; font-weight:700; }
+    .inv-keys { margin-left:auto; display:flex; flex-wrap:wrap; gap:6px; font-size:.78rem; color:var(--muted); }
+    .inv-keys span { background:#fff; border:1px solid var(--line); border-radius:6px; padding:3px 8px; }
+    .inv-card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .inv label.form-label, .inv .inv-label { display:block; font-size:.72rem; font-weight:700; color:var(--muted); text-transform:uppercase; margin-bottom:4px; }
+    .inv .form-control, .inv .form-select { min-height:40px; }
+    .inv-head { display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:12px; align-items:start; }
+    #customerSelectCol { grid-column:span 2; min-width:0; }
+    .inv-grid { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; align-items:start; }
+    @media (min-width:1200px) {
+        .inv-grid { grid-template-columns:minmax(0, 1fr) 310px; }
+        .inv-side { position:sticky; top:12px; }
+    }
+    @media (max-width:575px) { #customerSelectCol { grid-column:span 1; } }
+    #entryProdSearch { min-height:48px; font-size:1.05rem; border:2px solid var(--navy); }
+    .inv-entry { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#eef3ff; border-radius:10px; padding:12px; }
+    .inv-entry > div { flex:1 1 76px; min-width:0; }
+    .inv-entry > .w-batch { flex:3 1 230px; }
+    .inv-entry > .w-rate { flex:2 1 160px; }
+    .inv-entry > .w-total { flex:2 1 110px; }
+    .inv-entry > .w-add { flex:1 1 130px; }
+    #entryQty { border:2px solid var(--blue); }
+    #entryWarning { background:#fff4e5; color:#8a4b00; border-radius:8px; padding:8px 12px; margin-top:8px; font-weight:600; }
+    #productHistoryPanel { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+    #productHistoryPanel .inv-label { color:#0f766e; }
+    #inspectSalesHistory { max-height:132px; overflow:auto !important; }
+    .inv-items { padding:0; }
+    .inv-items-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 14px; }
+    .inv-items .table-responsive { margin:0; }
+    @media (max-width:1599px) {
+        .inv-items .table-responsive { overflow-x:auto !important; }
+        #invoiceTable { min-width:1120px !important; }
+    }
+    #invoiceTable { margin:0; }
+    .sum-row { display:flex; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:.9rem; }
+    .inv-net { background:var(--navy); color:#fff; border-radius:10px; padding:12px 14px; margin:10px 0; }
+    .inv-net small { color:#c7d2ee; font-weight:700; text-transform:uppercase; }
+    .inv-net .amount { font-size:2.1rem; font-weight:700; line-height:1.15; }
 </style>
 
-<div class="card shadow-sm border-0 rounded-4">
-    <div class="card-header bg-white py-3 border-bottom-0 d-flex justify-content-between align-items-center">
-        <h5 class="mb-0 text-primary fw-bold"><i class="bi bi-file-earmark-plus"></i> {{ page_title }}</h5>
-        <span class="badge bg-info-subtle text-info fs-6 px-3 py-2 rounded-pill" style="background-color: #e0f2fe; color: #0369a1;">
-            F2: New Row | Enter: Next | F4: Add New Modal
-        </span>
+<div class="inv">
+    <div class="inv-bar">
+        <h5><i class="bi bi-file-earmark-plus text-primary"></i> {{ page_title }}</h5>
+        <span class="badge bg-light text-muted border">Operator: {{ request.user.username }}</span>
+        <div class="inv-keys">
+            <span><b>F2</b> Search</span><span><b>Enter</b> Next / Add</span><span><b>F3</b> Rate</span><span><b>F4</b> Customer</span><span><b>F9</b> Save</span>
+        </div>
     </div>
-    <div class="card-body">
-        <form method="POST" id="invoiceForm">
-            {% csrf_token %}
-            
+
+    <form method="POST" id="invoiceForm">
+        {% csrf_token %}
+
             {% if request.tenant.business_mode == 'Dual' %}
             <div class="row mb-3">
                 <div class="col-md-12">
@@ -235,9 +278,10 @@
             <input type="hidden" name="is_retail" id="modeWholesaleHidden" value="0">
             {% endif %}
 
-            <!-- Invoice Header Info -->
-            <div class="row g-3 mb-4">
-                <div class="col-md-3" id="customerSelectCol">
+        <!-- Invoice Header Info -->
+        <div class="inv-card">
+            <div class="inv-head">
+                <div id="customerSelectCol">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <label class="form-label text-muted small fw-bold mb-0">Customer (Chemist / Hospital) <span class="text-danger">*</span></label>
                         <span id="customerOutstandingBadge" class="badge bg-danger-subtle text-danger rounded-pill px-2.5 py-1 border border-danger-subtle fw-bold" style="font-size: 0.85rem; display: none;">Outstanding: ₹0.00</span>
@@ -248,7 +292,7 @@
                         <ul class="combobox-menu shadow-sm"></ul>
                     </div>
                     <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
-                        <small class="text-muted">Select an existing customer or create a new one.</small>
+                        <small class="text-muted">F4 se naya customer banayein</small>
                         <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" onclick="openCustomerModal()">
                             <i class="bi bi-person-plus me-1"></i> Add New Customer
                         </button>
@@ -268,27 +312,19 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-muted small fw-bold">Invoice Date <span class="text-danger">*</span></label>
+                <div>
+                    <label class="form-label" for="invoiceDate">Invoice Date <span class="text-danger">*</span></label>
                     <input type="date" name="invoice_date" id="invoiceDate" class="form-control" value="{% now 'Y-m-d' %}" required>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label text-muted small fw-bold">Payment Type <span class="text-danger">*</span></label>
+                <div>
+                    <label class="form-label" for="paymentType">Payment Type <span class="text-danger">*</span></label>
                     <select name="payment_type" id="paymentType" class="form-select" required>
                         <option value="Cash" selected>Cash (Immediate Paid)</option>
                         <option value="Credit">Credit (Debtors)</option>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label text-muted small fw-bold">E-Way Bill No.</label>
-                    <input type="text" name="eway_bill" class="form-control" placeholder="Optional">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label text-muted small fw-bold">Billing Operator</label>
-                    <input type="text" class="form-control bg-light" value="{{ request.user.username }}" readonly>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label text-muted small fw-bold">MR (Sales Rep)</label>
+                <div>
+                    <label class="form-label">MR (Sales Rep)</label>
                     <select name="mr" class="form-select">
                         <option value="">-- None --</option>
                         {% for mr in mrs %}
@@ -296,7 +332,12 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div>
+                    <label class="form-label">E-Way Bill No.</label>
+                    <input type="text" name="eway_bill" class="form-control" placeholder="Optional">
+                </div>
             </div>
+        </div>
 
             <!-- Patient / Doctor Info (Visible only in Retail Mode) -->
             <div class="row g-3 mb-4 p-3 bg-light border rounded-3 mx-0 shadow-sm" id="retailDetailsRow" style="display: none;">
@@ -314,38 +355,22 @@
                 </div>
             </div>
 
-            <!-- Two Column Layout: Left (Item entry & Table) / Right (Sticky Order Summary) -->
-            <div class="row g-4 border-top pt-4">
-                <!-- Left Column: Item Entry & Table (col-lg-8 col-xl-9) -->
-                <div class="col-lg-8 col-xl-9">
-                    <!-- STEP 2: FAST PRODUCT SEARCH & ENTRY BAR -->
-                    <div class="card shadow-sm border-0 rounded-4 mb-4 bg-light">
-                        <div class="card-body p-3.5">
-                            <div class="d-flex justify-content-between align-items-center mb-2.5">
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="badge bg-primary rounded-circle p-2 d-flex align-items-center justify-content-center shadow-xs" style="width:30px; height:30px;">
-                                        <i class="bi bi-search text-white" style="font-size: 0.85rem;"></i>
-                                    </span>
-                                    <div>
-                                        <h6 class="fw-bold text-dark mb-0 text-uppercase tracking-wider" style="font-size: 0.88rem;">Fast Product Search & Entry Bar</h6>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold shadow-xs" onclick="openProductModal()" style="font-size: 0.78rem;">
-                                    <i class="bi bi-plus-circle me-1"></i> Quick Add Product
-                                </button>
-                            </div>
-
-                            <!-- Medicine Search Combobox & Live Badges -->
-                            <div class="mb-3">
-                                <label class="form-label text-muted fw-bold mb-1 d-flex align-items-center justify-content-between" style="font-size: 0.86rem;">
-                                    <span><i class="bi bi-capsule text-primary me-1"></i> SEARCH PRODUCT <span class="text-danger">*</span></span>
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 0.72rem;"><i class="bi bi-keyboard me-1"></i>Press F2 to Focus</span>
-                                </label>
+        <div class="inv-grid">
+            <div style="min-width: 0;">
+                <!-- Fast product entry -->
+                <div class="inv-card">
+                    <div class="d-flex flex-wrap gap-2 align-items-start">
+                        <div class="flex-grow-1" style="min-width: 260px;">
                                 <div class="combobox-container">
-                                    <input type="text" id="entryProdSearch" class="form-control billing-input fs-6 py-2.5 shadow-sm" placeholder="TYPE MEDICINE NAME OR BARCODE... (PRESS F2 TO FOCUS)" autocomplete="off">
+                                    <input type="text" id="entryProdSearch" class="form-control billing-input" placeholder="Search medicine or scan barcode (F2)" autocomplete="off">
                                     <input type="hidden" id="entryProdId" class="combobox-hidden-value">
                                     <ul class="combobox-menu shadow-sm"></ul>
                                 </div>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary" style="min-height: 48px;" onclick="openProductModal()">
+                            <i class="bi bi-plus-circle me-1"></i> Quick Add Product
+                        </button>
+                    </div>
                                 <!-- Live Badges Bar -->
                                 <div class="d-none mt-2 d-flex flex-wrap align-items-center gap-2" id="entryProdBadgeBar">
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 fs-6 fw-semibold" id="entryPackBadge">Pack: -</span>
@@ -353,29 +378,27 @@
                                     <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-1.5 fs-6 fw-semibold" id="entrySchemeBadge" style="display:none;">Scheme: -</span>
                                     <span class="text-muted small ms-2">GST Rate: <strong id="entryGstBadge">12%</strong></span>
                                 </div>
-                            </div>
 
-                            <!-- Horizontal Entry Row Inputs -->
-                            <div class="row g-2 align-items-end p-3 bg-white rounded-3 border shadow-sm">
-                                <div class="col-md-3">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">BATCH NO. <span class="text-danger">*</span></label>
-                                    <select id="entryBatchSelect" class="form-select billing-input fw-semibold" onchange="onEntryBarBatchChange()">
-                                        <option value="">Select Batch</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-2" style="width: 11%;">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">EXPIRY</label>
-                                    <input type="text" id="entryExpiry" class="form-control billing-input text-center bg-light font-monospace" placeholder="MM/YY" readonly tabindex="-1">
-                                </div>
-                                <div class="col-md-2" style="width: 11%;">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">MRP (₹)</label>
-                                    <input type="text" id="entryMrp" class="form-control billing-input text-end bg-light font-monospace" placeholder="0.00" readonly tabindex="-1">
-                                </div>
-                                <div class="col-md-2" style="width: 14%;">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label class="form-label text-muted fw-bold mb-0" style="font-size: 0.82rem;">RATE (₹) <span class="text-danger">*</span></label>
-                                        <span id="entryRateBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle d-none" style="font-size: 0.68rem; cursor: pointer;" title="Click to switch rate or press F3" onclick="toggleOrCycleEntryBarRate()">Rate A (F3)</span>
-                                    </div>
+                    <div class="inv-entry mt-2">
+                        <div class="w-batch">
+                            <label class="form-label">Batch No. *</label>
+                            <select id="entryBatchSelect" class="form-select billing-input fw-semibold" onchange="onEntryBarBatchChange()">
+                                <option value="">Select Batch</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">Expiry</label>
+                            <input type="text" id="entryExpiry" class="form-control billing-input text-center bg-light" placeholder="MM/YY" readonly tabindex="-1">
+                        </div>
+                        <div>
+                            <label class="form-label">MRP (₹)</label>
+                            <input type="text" id="entryMrp" class="form-control billing-input text-end bg-light" placeholder="0.00" readonly tabindex="-1">
+                        </div>
+                        <div class="w-rate">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label">Rate (₹) *</label>
+                                <span id="entryRateBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle d-none mb-1" style="font-size: 0.68rem; cursor: pointer;" title="Click to switch rate or press F3" onclick="toggleOrCycleEntryBarRate()">Rate A (F3)</span>
+                            </div>
                                     <div class="input-group">
                                         <input type="number" id="entrySrate" class="form-control billing-input text-end fw-bold text-primary" placeholder="0.00" step="0.01" min="0" oninput="recalcEntryBarTotals()">
                                         <button type="button" id="entryRatePickerBtn" class="btn btn-sm btn-primary dropdown-toggle d-none px-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Rate (Rate A / Rate B / Rate C / MRP) - Press F3">
@@ -384,60 +407,58 @@
                                         <ul id="entryRatePickerMenu" class="dropdown-menu dropdown-menu-end shadow-lg py-1" style="font-size: 0.82rem; min-width: 220px; z-index: 1050;">
                                         </ul>
                                     </div>
-                                </div>
-                                <div class="col-md-1" style="width: 9%;">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">QTY <span class="text-danger">*</span></label>
-                                    <input type="number" id="entryQty" class="form-control billing-input text-center fw-bold" value="1" step="any" min="0.0001" oninput="recalcEntryBarTotals()">
-                                </div>
-                                <div class="col-md-1" style="width: 8%;">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">FREE</label>
-                                    <input type="number" id="entryFree" class="form-control billing-input text-center" value="0" step="any" min="0" oninput="recalcEntryBarTotals()">
-                                </div>
-                                <div class="col-md-1" style="width: 9%;">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">DISC %</label>
-                                    <input type="number" id="entryDiscPct" class="form-control billing-input text-center" value="0" step="0.01" min="0" max="100" oninput="recalcEntryBarTotals()">
-                                </div>
-                                <div class="col-md-2" style="width: 14%;">
-                                    <label class="form-label text-muted fw-bold mb-1" style="font-size: 0.82rem;">TOTAL (₹)</label>
-                                    <input type="text" id="entryTotalAmt" class="form-control billing-input text-end bg-light fw-bold text-success" placeholder="₹0.00" readonly tabindex="-1">
-                                </div>
-                                <div class="col-md-2 d-grid" style="width: 12%;">
-                                    <button type="button" id="btnAddEntryBarItem" class="btn btn-primary rounded-3 fw-bold py-2 shadow-sm" onclick="addEntryBarItemToTable()">
-                                        <i class="bi bi-plus-lg me-1"></i> Add (Enter)
-                                    </button>
-                                </div>
-                            </div>
+                        </div>
+                        <div>
+                            <label class="form-label">Qty *</label>
+                            <input type="number" id="entryQty" class="form-control billing-input text-center fw-bold" value="1" step="any" min="0.0001" oninput="recalcEntryBarTotals()">
+                        </div>
+                        <div>
+                            <label class="form-label">Free</label>
+                            <input type="number" id="entryFree" class="form-control billing-input text-center" value="0" step="any" min="0" oninput="recalcEntryBarTotals()">
+                        </div>
+                        <div>
+                            <label class="form-label">Disc %</label>
+                            <input type="number" id="entryDiscPct" class="form-control billing-input text-center" value="0" step="0.01" min="0" max="100" oninput="recalcEntryBarTotals()">
+                        </div>
+                        <div class="w-total">
+                            <label class="form-label">Total (₹)</label>
+                            <input type="text" id="entryTotalAmt" class="form-control billing-input text-end bg-light fw-bold text-success" placeholder="₹0.00" readonly tabindex="-1">
+                        </div>
+                        <div class="w-add d-grid">
+                            <button type="button" id="btnAddEntryBarItem" class="btn btn-primary fw-bold" style="min-height: 40px;" onclick="addEntryBarItemToTable()">
+                                <i class="bi bi-plus-lg me-1"></i> Add (Enter)
+                            </button>
                         </div>
                     </div>
+                    <div id="entryWarning" class="d-none" role="alert"></div>
 
-                    <!-- Product Sales History Panel -->
-                    <div class="card shadow-sm border rounded-4 mb-4" id="productHistoryPanel">
-                        <div class="card-header text-white py-2" style="background-color: #0f766e;">
-                            <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-1"></i> Product Sales History</h6>
-                        </div>
-                        <div class="card-body p-3" id="stockInspectorPanel">
+                    <!-- Product Sales History -->
+                    <div id="productHistoryPanel">
+                        <div class="inv-label"><i class="bi bi-clock-history me-1"></i> Product Sales History</div>
+                        <div id="stockInspectorPanel">
                             <div class="text-muted small" id="inspectorPlaceholder">Select a product to see recent customers and rates.</div>
                             <div class="d-none" id="inspectorContent">
-                                <div class="fw-bold text-primary mb-1" id="inspectProductName">Product Name</div>
-                                <div class="text-muted small mb-2">Pack: <span id="inspectProductPack">-</span> | GST: <span id="inspectProductGst">-</span>%</div>
-                                <div class="small fw-bold text-muted mb-1">Recent 5 Sales</div>
+                                <div class="small mb-1"><strong class="text-primary" id="inspectProductName">Product Name</strong>
+                                    <span class="text-muted ms-2">Pack: <span id="inspectProductPack">-</span> | GST: <span id="inspectProductGst">-</span>%</span></div>
                                 <div class="table-responsive" id="inspectSalesHistory"></div>
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Invoice Items Table Header & Table -->
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-list-check text-primary me-2"></i>Invoice Items Table</h5>
+                <!-- Invoice items -->
+                <div class="inv-card inv-items">
+                    <div class="inv-items-head">
+                        <h6 class="mb-0 fw-bold">Invoice Items</h6>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-secondary-subtle text-secondary px-3 py-1.5 rounded-pill small fw-semibold" id="itemsCountBadge">0 items added</span>
-                            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="clearInvoiceForm()">
-                                <i class="bi bi-trash3 me-1"></i> Clear All Items
+                            <span class="badge bg-secondary-subtle text-secondary rounded-pill" id="itemsCountBadge">0 items added</span>
+                            <button type="button" class="btn btn-link btn-sm text-danger text-decoration-none" onclick="clearInvoiceForm()">
+                                <i class="bi bi-trash3 me-1"></i> Clear All
                             </button>
                         </div>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-bordered align-middle" id="invoiceTable" style="min-width: 1000px;">
+                        <table class="table table-bordered align-middle" id="invoiceTable" style="min-width: 980px;">
                             <thead class="table-light text-center">
                                 <tr>
                                     <th style="width: 20%;">Product Name <span class="text-danger">*</span></th>
@@ -464,90 +485,56 @@
                         </table>
                     </div>
                 </div>
+            </div>
 
-                <!-- Right Column: Sticky Order Summary Card (col-lg-4 col-xl-3) -->
-                <div class="col-lg-4 col-xl-3">
-                    <div class="card shadow-sm border-0 rounded-4 sticky-top" style="top: 20px; z-index: 100;">
-                        <div class="card-body p-4">
-                            <h6 class="fw-bold text-dark border-bottom pb-3 mb-3"><i class="bi bi-receipt me-2"></i> Order Summary</h6>
+            <!-- Order Summary -->
+            <aside class="inv-card inv-side">
+                <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-2"></i>Order Summary</h6>
+                <div class="sum-row"><span>Taxable value</span><b>₹<span id="summaryGross">0.00</span></b>
+                    <input type="hidden" name="gross_amount" id="inputGross" value="0.00"></div>
+                <div class="sum-row text-muted"><span>Discount already applied</span><span>₹<span id="summaryDiscount">0.00</span></span>
+                    <input type="hidden" name="discount_amount" id="inputDiscount" value="0.00"></div>
+                <div id="taxBreakdownBlock" class="text-muted">
+                    <div class="sum-row" id="taxLine1"><span id="taxLabel1">CGST</span><span>₹<span id="summaryTax1">0.00</span></span></div>
+                    <div class="sum-row" id="taxLine2"><span id="taxLabel2">SGST</span><span>₹<span id="summaryTax2">0.00</span></span></div>
+                </div>
+                <div class="sum-row"><span>Total GST</span><span class="text-success fw-semibold">+₹<span id="summaryGst">0.00</span></span>
+                    <input type="hidden" name="gst_amount" id="inputGst" value="0.00"></div>
 
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="text-muted small">Gross Taxable Value</span>
-                                <span class="fw-bold text-dark">₹<span id="summaryGross">0.00</span></span>
-                                <input type="hidden" name="gross_amount" id="inputGross" value="0.00">
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="text-muted small">Product Discounts</span>
-                                <span class="text-danger fw-semibold">-₹<span id="summaryDiscount">0.00</span></span>
-                                <input type="hidden" name="discount_amount" id="inputDiscount" value="0.00">
-                            </div>
-
-                            <!-- Tax breakdown -->
-                            <div class="ps-2 border-start border-3 border-primary my-2" id="taxBreakdownBlock">
-                                <div class="d-flex justify-content-between align-items-center text-muted small mb-1" id="taxLine1">
-                                    <span id="taxLabel1">CGST</span>
-                                    <span>₹<span id="summaryTax1">0.00</span></span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center text-muted small mb-1" id="taxLine2">
-                                    <span id="taxLabel2">SGST</span>
-                                    <span>₹<span id="summaryTax2">0.00</span></span>
-                                </div>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <span class="text-muted small">Total GST Tax</span>
-                                <span class="fw-semibold text-success">+₹<span id="summaryGst">0.00</span></span>
-                                <input type="hidden" name="gst_amount" id="inputGst" value="0.00">
-                            </div>
-
-                            <div class="border-top border-bottom py-3 my-3">
-                                <label class="form-label text-muted small fw-bold mb-2">BILL DISCOUNT</label>
-                                <div class="row g-2">
-                                    <div class="col-6">
-                                        <input type="number" id="billDiscountPct" class="form-control billing-input text-center" placeholder="Disc %" step="0.01" min="0" max="100" oninput="onBillDiscountPctChange()">
-                                    </div>
-                                    <div class="col-6">
-                                        <input type="number" id="billDiscountAmt" class="form-control billing-input text-end" placeholder="₹0.00" step="0.01" min="0" oninput="onBillDiscountAmtChange()">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Credit Note Adjustment Row -->
-                            <div class="border-bottom pb-3 mb-3" id="cnAdjustRow">
-                                <label class="form-label text-muted small fw-bold mb-1">CREDIT NOTE ADJUSTMENT (CN)</label>
-                                <select id="cnSelect" name="adjusted_cn_id" class="form-select form-select-sm mb-2 border-info" style="font-size: 0.82rem;" onchange="onCreditNoteSelectChange()">
-                                    <option value="">-- Select Credit Note to Adjust --</option>
-                                </select>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="text-muted small">CN Deduct</span>
-                                    <div class="d-flex align-items-center">
-                                        <span class="text-info fw-bold me-1">-₹</span>
-                                        <input type="number" name="cn_adjusted" id="cnAdjustInput" class="form-control form-control-sm text-end fw-bold" style="width: 100px;" step="0.01" min="0" placeholder="0.00" value="0.00" oninput="recalculateInvoiceSummary()">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Grand Total Highlight Box -->
-                            <div class="grand-total-box mb-4 text-center p-3 rounded-3" style="background-color: #f0fdf4; border: 1px dashed #22c55e;">
-                                <div class="text-muted small fw-bold mb-1 text-uppercase">Grand Net Receivable</div>
-                                <div class="fs-2 fw-bold text-success">₹<span id="summaryNet">0.00</span></div>
-                                <input type="hidden" name="net_amount" id="inputNet" value="0.00">
-                            </div>
-
-                            <!-- Submission Actions -->
-                            <div class="d-grid gap-2">
-                                <button type="submit" id="submitBtn" class="btn btn-success btn-lg rounded-pill fw-bold py-3 shadow">
-                                    <i class="bi bi-check-circle-fill me-2"></i> Save Invoice &amp; Print
-                                </button>
-                                <a href="{% url 'invoice_list' %}" class="btn btn-outline-secondary rounded-pill py-2 text-center">Cancel</a>
-                            </div>
-                        </div>
+                <div class="border-top pt-2 mt-2">
+                    <span class="inv-label">Bill Discount</span>
+                    <div class="row g-2">
+                        <div class="col-6"><input type="number" id="billDiscountPct" aria-label="Bill discount percent" class="form-control billing-input text-center" placeholder="Disc %" step="0.01" min="0" max="100" oninput="onBillDiscountPctChange()"></div>
+                        <div class="col-6"><input type="number" id="billDiscountAmt" aria-label="Bill discount rupees" class="form-control billing-input text-end" placeholder="₹0.00" step="0.01" min="0" oninput="onBillDiscountAmtChange()"></div>
                     </div>
                 </div>
-            </div>
-        </form>
-    </div>
+
+                <div class="mt-2" id="cnAdjustRow">
+                    <span class="inv-label">Credit Note Adjustment</span>
+                    <select id="cnSelect" name="adjusted_cn_id" class="form-select form-select-sm mb-2" onchange="onCreditNoteSelectChange()">
+                        <option value="">-- Select Credit Note to Adjust --</option>
+                    </select>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">CN Deduct (-₹)</span>
+                        <input type="number" name="cn_adjusted" id="cnAdjustInput" aria-label="Credit note amount" class="form-control form-control-sm text-end fw-bold" style="width: 110px;" step="0.01" min="0" placeholder="0.00" value="0.00" oninput="recalculateInvoiceSummary()">
+                    </div>
+                </div>
+
+                <div class="inv-net">
+                    <small>Net Receivable</small>
+                    <div class="amount">₹<span id="summaryNet">0.00</span></div>
+                    <input type="hidden" name="net_amount" id="inputNet" value="0.00">
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" id="submitBtn" class="btn btn-success btn-lg fw-bold">
+                        <i class="bi bi-check-circle-fill me-2"></i>Save &amp; Print (F9)
+                    </button>
+                    <a href="{% url 'invoice_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </aside>
+        </div>
+    </form>
 </div>
 
 <!-- ==================== QUICK ADD CUSTOMER MODAL ==================== -->
@@ -707,8 +694,8 @@
                         <div class="col-md-6">
                             <label class="form-label">GST Rate <span class="text-danger">*</span></label>
                             <select id="prodGst" class="form-select" required>
-                                <option value="12.00">12%</option>
                                 <option value="5.00">5%</option>
+                                <option value="12.00">12%</option>
                                 <option value="18.00">18%</option>
                                 <option value="0.00">0%</option>
                             </select>
@@ -859,8 +846,8 @@
         {% for product in products %}
         {% with display_batch=product.batches.all|first %}
         "{{ product.id }}": {
-            name: "{{ product.name }}",
-            pack: "{{ product.pack_size }}",
+            name: "{{ product.name|escapejs }}",
+            pack: "{{ product.pack_size|escapejs }}",
             stock: parseFloat("{{ product.total_stock|default:0 }}"),
             mrp: parseFloat("{{ display_batch.mrp|default:0 }}"),
             saleRate: parseFloat("{{ display_batch.sale_rate|default:0 }}"),
@@ -967,6 +954,7 @@
                 menu.style.display = "none";
             } else if (e.key === "F4") {
                 e.preventDefault();
+                e.stopPropagation();
                 menu.style.display = "none";
                 if (onAddCallback) onAddCallback();
             }
@@ -1071,7 +1059,7 @@
                                     <span class="combo-divider text-muted">•</span>
                                     <span class="combo-meta-label text-muted">Sale Rate: <strong class="combo-sale text-success fw-bold font-monospace fs-6">₹${(product.saleRate || 0).toFixed(2)}</strong></span>
                                     <span class="combo-divider text-muted">•</span>
-                                    <span class="combo-meta-label text-muted">GST: <strong class="combo-gst text-dark">${product.gst || 12}%</strong></span>
+                                    <span class="combo-meta-label text-muted">GST: <strong class="combo-gst text-dark">${product.gst ?? 0}%</strong></span>
                                     ${schemeBadge}
                                 </div>
                             </a>
@@ -1133,9 +1121,13 @@
     });
 
     // ==================== INVOICE ROW BUILDER ====================
+    let nextRowId = 0;
+
     function addNewInvoiceRow() {
         const tableBody = document.querySelector("#invoiceTable tbody");
-        const rowId = tableBody.children.length;
+        const emptyRow = document.getElementById("emptyTableMessage");
+        if (emptyRow) emptyRow.remove();
+        const rowId = nextRowId++;
 
         const rowHTML = `
             <tr id="item-row-${rowId}">
@@ -1206,15 +1198,7 @@
         );
 
         bindRowFocusAndNavigation(rowId);
-    }
-
-    function removeItemRow(id) {
-        const row = document.getElementById(`item-row-${id}`);
-        if (row) {
-            row.remove();
-            recalculateInvoiceSummary();
-            updateProductInspector(null);
-        }
+        updateItemsCountBadge();
     }
 
     // Keyboard Event Handling for Navigation
@@ -1247,7 +1231,7 @@
 
                 if (e.key === "ArrowDown") {
                     e.preventDefault();
-                    const nextRow = document.getElementById(`item-row-${rowId + 1}`);
+                    const nextRow = row.nextElementSibling;
                     if (nextRow) {
                         const targetInput = nextRow.querySelector(`.${currentClass}`);
                         if (targetInput) {
@@ -1257,7 +1241,7 @@
                     }
                 } else if (e.key === "ArrowUp") {
                     e.preventDefault();
-                    const prevRow = document.getElementById(`item-row-${rowId - 1}`);
+                    const prevRow = row.previousElementSibling;
                     if (prevRow) {
                         const targetInput = prevRow.querySelector(`.${currentClass}`);
                         if (targetInput) {
@@ -1714,6 +1698,14 @@
                 
                 fetchProductBatches(productId, (batches) => {
                     const newBatchSelect = newRow.querySelector(".select-batch");
+                    batches.forEach(b => {
+                        const opt = new Option(`${b.batch_number} (Exp: ${b.expiry_mask}) [Stock: ${b.quantity}]`, b.id);
+                        Object.assign(opt.dataset, { stock: b.quantity, mrp: b.mrp, srate: b.sale_rate, wholesalerate: b.wholesale_rate, ratec: b.rate_c || 0, exp: b.expiry_mask });
+                        if (b.is_expired) { opt.disabled = true; opt.dataset.expired = "true"; }
+                        newBatchSelect.add(opt);
+                    });
+                    newRow.querySelector(".gst-input").value = productObj.gst;
+                    newRow.querySelector(".gst-display").value = productObj.gst + "%";
                     newBatchSelect.value = nextBatch.id;
                     newRow.querySelector(".qty-input").value = allocateNext;
                     onBatchSelect(newRowId);
@@ -2149,7 +2141,7 @@
     }
 
     document.getElementById("invoiceForm").addEventListener("submit", function(e) {
-        const rows = document.querySelectorAll("#invoiceTable tbody tr");
+        const rows = document.querySelectorAll("#invoiceTable tbody tr[id^='item-row-']");
         if (rows.length === 0) {
             e.preventDefault();
             showToast("Please add at least one item.", "danger");
@@ -2163,6 +2155,15 @@
                 return;
             }
         }
+
+        const submitBtn = document.getElementById("submitBtn");
+        setTimeout(() => { if (!e.defaultPrevented) submitBtn.disabled = true; }, 0);
+    });
+    window.addEventListener("pageshow", () => { document.getElementById("submitBtn").disabled = false; });
+
+    // Enter must never save the bill by accident (field handlers run first and still move focus)
+    document.getElementById("invoiceForm").addEventListener("keydown", function(e) {
+        if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
     });
 
     document.addEventListener("keydown", function(e) {
@@ -2183,6 +2184,13 @@
         if (e.key === "F4") {
             e.preventDefault();
             openCustomerModal();
+        }
+        if (e.key === "F9" && !e.repeat) {
+            e.preventDefault();
+            const submitBtn = document.getElementById("submitBtn");
+            if (!document.querySelector(".modal.show") && !submitBtn.disabled) {
+                document.getElementById("invoiceForm").requestSubmit(submitBtn);
+            }
         }
     });
 
@@ -2501,6 +2509,25 @@
         const lineTotal = taxableAfterDisc + gstAmt;
 
         document.getElementById("entryTotalAmt").value = `₹${lineTotal.toFixed(2)}`;
+        updateEntryWarning();
+    }
+
+    function updateEntryWarning() {
+        const box = document.getElementById("entryWarning");
+        const productId = document.getElementById("entryProdId").value;
+        const batchId = document.getElementById("entryBatchSelect").value;
+        const batch = (batchCache[productId] || []).find(b => b.id == batchId);
+        const messages = [];
+        if (batch) {
+            const need = (parseFloat(document.getElementById("entryQty").value) || 0) + (parseFloat(document.getElementById("entryFree").value) || 0);
+            const rate = parseFloat(document.getElementById("entrySrate").value) || 0;
+            const days = Math.round((new Date(batch.expiry_real) - new Date()) / 86400000);
+            if (need > batch.quantity) messages.push(`Stock sirf ${batch.quantity} hai.`);
+            if (parseFloat(batch.mrp) > 0 && rate > parseFloat(batch.mrp)) messages.push("Rate MRP se zyada hai.");
+            if (days <= 90) messages.push(`Near expiry: batch ${batch.batch_number} (${batch.expiry_mask}).`);
+        }
+        box.textContent = messages.join(" ");
+        box.classList.toggle("d-none", messages.length === 0);
     }
 
     function resetEntryBarFields() {
@@ -2554,6 +2581,7 @@
         if (pickerMenu) pickerMenu.innerHTML = "";
 
         clearProductInspector();
+        updateEntryWarning();
     }
 
     function addEntryBarItemToTable() {
@@ -2609,7 +2637,7 @@
         const emptyMsg = document.getElementById("emptyTableMessage");
         if (emptyMsg) emptyMsg.remove();
 
-        const rowId = tableBody.children.length;
+        const rowId = nextRowId++;
         const product = productCatalog[productId];
 
         const baseTaxable = qty * srate;
@@ -2691,8 +2719,12 @@
                 opt.dataset.wholesalerate = b.wholesale_rate;
                 opt.dataset.ratec = b.rate_c || 0;
                 opt.dataset.exp = b.expiry_mask;
+                if (b.is_expired) {
+                    opt.disabled = true;
+                    opt.dataset.expired = "true";
+                }
                 if (b.id == batchId) opt.selected = true;
-                opt.textContent = `${b.batch_number} (Exp: ${b.expiry_mask}) [Stock: ${b.quantity}]`;
+                opt.textContent = `${b.batch_number} (Exp: ${b.expiry_mask}) [Stock: ${b.quantity}]${b.is_expired ? ' - EXPIRED' : ''}`;
                 rowBatchSelect.appendChild(opt);
             });
         }
@@ -2726,7 +2758,7 @@
             if (entrySearch) {
                 entrySearch.value = "";
                 entrySearch.focus();
-                if (entrySearch.select) entrySearch.select();
+                entrySearch.closest(".combobox-container").querySelector(".combobox-menu").style.display = "none";
             }
         }, 30);
     }
@@ -3330,17 +3362,21 @@
                     schemeFree: parseInt(schemeFree) || 0
                 };
 
-                if (activeRowIdForProduct !== null) {
+                if (activeRowIdForProduct != null) {
                     const row = document.getElementById(`item-row-${activeRowIdForProduct}`);
                     row.querySelector(".select-product").value = data.id;
                     row.querySelector(".product-search-input").value = data.name + ` (${data.pack_size})`;
                     onProductSelect(activeRowIdForProduct, data.id);
+                } else {
+                    document.getElementById("entryProdId").value = data.id;
+                    document.getElementById("entryProdSearch").value = `${data.name} (${data.pack_size})`;
+                    onEntryBarProductSelect(data.id);
                 }
 
                 bootstrap.Modal.getInstance(document.getElementById('addProductModal')).hide();
                 showToast(`Product "${data.name}" added successfully!`, "success");
                 
-                if (activeRowIdForProduct !== null) {
+                if (activeRowIdForProduct != null) {
                     const row = document.getElementById(`item-row-${activeRowIdForProduct}`);
                     row.querySelector(".select-batch").focus();
                 }
