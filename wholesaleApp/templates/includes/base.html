@@ -553,7 +553,28 @@
                     searchResultLimit: 60
                 });
                 enhancedSelects.set(select, instance);
+                select._erpChoices = instance;
             }
+            // Call after adding options or setting a value through AJAX.
+            window.refreshERPSelect = function (selectOrId, selectedValue) {
+                const select = typeof selectOrId === "string" ? document.getElementById(selectOrId) : selectOrId;
+                if (!select) return;
+                const instance = select._erpChoices;
+                if (instance) {
+                    const selected = selectedValue !== undefined ? String(selectedValue) : String(select.value || "");
+                    instance.setChoices(
+                        Array.from(select.options).map(option => ({
+                            value: option.value,
+                            label: option.textContent,
+                            selected: String(option.value) === selected,
+                            disabled: option.disabled,
+                            placeholder: option.value === "" && option.disabled
+                        })),
+                        "value", "label", true
+                    );
+                    if (selected !== "") instance.setChoiceByValue(selected);
+                }
+            };
             function scanSelects(root) {
                 if (root.matches && root.matches("select")) enhanceSelect(root);
                 if (root.querySelectorAll) root.querySelectorAll("select").forEach(enhanceSelect);
@@ -563,7 +584,12 @@
                 const observer = new MutationObserver(function (mutations) {
                     mutations.forEach(function (mutation) {
                         mutation.addedNodes.forEach(function (node) {
-                            if (node.nodeType === 1) scanSelects(node);
+                            if (node.nodeType !== 1) return;
+                            if (node.tagName === "OPTION" && node.parentElement && node.parentElement.tagName === "SELECT") {
+                                window.refreshERPSelect(node.parentElement);
+                            } else {
+                                scanSelects(node);
+                            }
                         });
                     });
                 });
